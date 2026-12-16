@@ -1,0 +1,2506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SMART ATTENDANCE PRO — Intelligent Face Recognition Attendance System</title>
+  <meta name="description" content="AI-powered school attendance management system backed by Python Flask, OpenCV Haar Cascade & LBPH face recognition, and SQL storage." />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+
+  <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+
+  <style>
+    /* =========================================================================
+       1. DESIGN SYSTEM & CSS VARIABLES (SaaS Light Theme + Dark Sidebar)
+       ========================================================================= */
+    :root {
+      --bg-app: #F5F7FB;
+      --bg-sidebar: #111827;
+      --bg-sidebar-hover: #1F2937;
+      --bg-card: #FFFFFF;
+      --bg-subtle: #F9FAFB;
+      --primary: #4F46E5;
+      --primary-hover: #4338CA;
+      --secondary: #6366F1;
+      --primary-soft: #EEF2FF;
+      --text-main: #111827;
+      --text-secondary: #6B7280;
+      --text-muted: #9CA3AF;
+      --border: #E5E7EB;
+      --border-strong: #D1D5DB;
+      --success: #16A34A;
+      --success-soft: #DCFCE7;
+      --warning: #F59E0B;
+      --warning-soft: #FEF3C7;
+      --danger: #DC2626;
+      --danger-soft: #FEE2E2;
+      --shadow-xs: 0 1px 2px rgba(17, 24, 39, 0.04);
+      --shadow-sm: 0 1px 3px rgba(17, 24, 39, 0.06), 0 4px 12px rgba(17, 24, 39, 0.04);
+      --shadow-md: 0 10px 25px -5px rgba(17, 24, 39, 0.08), 0 4px 10px -2px rgba(17, 24, 39, 0.04);
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --sidebar-width: 260px;
+      --topbar-height: 68px;
+      --transition: 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: var(--bg-app);
+      color: var(--text-main);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+    h1, h2, h3, h4 {
+      font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+      letter-spacing: -0.02em;
+      color: var(--text-main);
+    }
+    a { color: inherit; text-decoration: none; }
+    button, input, select, textarea { font-family: inherit; font-size: inherit; }
+    .hidden { display: none !important; }
+
+    /* =========================================================================
+       2. REUSABLE UI COMPONENTS
+       ========================================================================= */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 10px 16px; font-size: 0.875rem; font-weight: 600;
+      border-radius: var(--radius-sm); border: 1px solid transparent;
+      cursor: pointer; transition: all var(--transition); white-space: nowrap; line-height: 1.25;
+    }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: #FFFFFF; box-shadow: 0 1px 2px rgba(79,70,229,0.25); }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); transform: translateY(-1px); box-shadow: 0 4px 12px rgba(79,70,229,0.28); }
+    .btn-secondary { background: #FFFFFF; color: var(--text-main); border-color: var(--border-strong); box-shadow: var(--shadow-xs); }
+    .btn-secondary:hover:not(:disabled) { background: var(--bg-subtle); border-color: #9CA3AF; }
+    .btn-success { background: var(--success); color: #FFFFFF; }
+    .btn-success:hover:not(:disabled) { background: #15803D; }
+    .btn-warning { background: var(--warning); color: #FFFFFF; }
+    .btn-warning:hover:not(:disabled) { background: #D97706; }
+    .btn-danger { background: var(--danger); color: #FFFFFF; }
+    .btn-danger:hover:not(:disabled) { background: #B91C1C; }
+    .btn-ghost { background: transparent; color: var(--text-secondary); }
+    .btn-ghost:hover:not(:disabled) { background: var(--bg-subtle); color: var(--text-main); }
+    .btn-sm { padding: 7px 12px; font-size: 0.8125rem; }
+    .btn-lg { padding: 12px 22px; font-size: 0.9375rem; }
+
+    .card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow-sm); }
+    .card-header { padding: 18px 22px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .card-title { font-size: 1rem; font-weight: 700; color: var(--text-main); }
+    .card-subtitle { font-size: 0.8125rem; color: var(--text-secondary); margin-top: 2px; }
+    .card-body { padding: 20px 22px; }
+
+    .form-group { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
+    .form-label { font-size: 0.8125rem; font-weight: 600; color: var(--text-main); display: flex; align-items: center; justify-content: space-between; }
+    .form-label .req { color: var(--danger); margin-left: 2px; }
+    .form-control {
+      width: 100%; padding: 10px 12px; font-size: 0.875rem; color: var(--text-main);
+      background: #FFFFFF; border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
+      transition: border-color var(--transition), box-shadow var(--transition); outline: none;
+    }
+    .form-control:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(79,70,229,0.14); }
+    .form-error { font-size: 0.75rem; color: var(--danger); min-height: 16px; }
+    .input-with-action { position: relative; display: flex; align-items: center; }
+    .input-with-action .form-control { padding-right: 42px; }
+    .input-action-btn {
+      position: absolute; right: 8px; background: transparent; border: none; color: var(--text-secondary);
+      cursor: pointer; padding: 6px; border-radius: 6px; display: flex; align-items: center; justify-content: center;
+    }
+    .input-action-btn:hover { background: var(--bg-subtle); color: var(--text-main); }
+
+    .badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; font-size: 0.75rem; font-weight: 600; border-radius: 999px; }
+    .badge-primary { background: var(--primary-soft); color: var(--primary); }
+    .badge-success { background: var(--success-soft); color: var(--success); }
+    .badge-warning { background: var(--warning-soft); color: #B45309; }
+    .badge-danger  { background: var(--danger-soft); color: var(--danger); }
+    .badge-neutral { background: #F3F4F6; color: #374151; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; display: inline-block; }
+
+    .alert { display: flex; align-items: flex-start; gap: 12px; padding: 12px 16px; border-radius: var(--radius-sm); border: 1px solid; font-size: 0.84rem; }
+    .alert-info { background: var(--primary-soft); border-color: #C7D2FE; color: #3730A3; }
+    .alert-warning { background: var(--warning-soft); border-color: #FDE68A; color: #92400E; }
+    .alert-success { background: var(--success-soft); border-color: #BBF7D0; color: #166534; }
+    .alert-danger { background: var(--danger-soft); border-color: #FECACA; color: #991B1B; }
+
+    .table-wrap { width: 100%; overflow-x: auto; }
+    table.data-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 0.875rem; }
+    table.data-table th {
+      padding: 12px 16px; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;
+      color: var(--text-secondary); background: var(--bg-subtle); border-bottom: 1px solid var(--border); white-space: nowrap;
+    }
+    table.data-table td { padding: 13px 16px; border-bottom: 1px solid var(--border); vertical-align: middle; color: var(--text-main); }
+    table.data-table tbody tr { transition: background var(--transition); }
+    table.data-table tbody tr:hover { background: #F9FAFF; }
+
+    .avatar {
+      width: 38px; height: 38px; border-radius: 50%; object-fit: cover; background: var(--primary-soft);
+      color: var(--primary); display: inline-flex; align-items: center; justify-content: center;
+      font-weight: 700; font-size: 0.8125rem; flex-shrink: 0; border: 1px solid var(--border);
+    }
+
+    .empty-state { text-align: center; padding: 44px 20px; color: var(--text-secondary); }
+    .empty-state-icon {
+      width: 52px; height: 52px; border-radius: 14px; background: var(--primary-soft); color: var(--primary);
+      display: inline-flex; align-items: center; justify-content: center; margin-bottom: 14px;
+    }
+    .empty-state h4 { font-size: 1rem; margin-bottom: 6px; }
+    .empty-state p { font-size: 0.875rem; max-width: 380px; margin: 0 auto 16px; }
+
+    @keyframes shimmer { 0% { background-position: -400px 0; } 100% { background-position: 400px 0; } }
+    .skeleton { background: linear-gradient(90deg, #EEF2F7 25%, #F8FAFC 50%, #EEF2F7 75%); background-size: 800px 100%; animation: shimmer 1.3s infinite linear; border-radius: 6px; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spinner { width: 16px; height: 16px; border: 2px solid rgba(255,255,255,0.35); border-top-color: #FFFFFF; border-radius: 50%; animation: spin 0.7s linear infinite; display: inline-block; }
+
+    .toast-container { position: fixed; top: 20px; right: 20px; z-index: 9999; display: flex; flex-direction: column; gap: 10px; max-width: 380px; width: calc(100vw - 40px); pointer-events: none; }
+    .toast {
+      pointer-events: auto; background: #FFFFFF; border: 1px solid var(--border); border-left: 4px solid var(--primary);
+      border-radius: var(--radius-sm); box-shadow: var(--shadow-md); padding: 12px 14px; display: flex; align-items: flex-start; gap: 10px;
+      animation: toastIn 0.22s ease-out;
+    }
+    .toast.toast-success { border-left-color: var(--success); }
+    .toast.toast-warning { border-left-color: var(--warning); }
+    .toast.toast-danger  { border-left-color: var(--danger); }
+    .toast-title { font-size: 0.85rem; font-weight: 700; color: var(--text-main); }
+    .toast-msg { font-size: 0.8rem; color: var(--text-secondary); margin-top: 2px; }
+    @keyframes toastIn { from { opacity: 0; transform: translateY(-8px) scale(0.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
+
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(17,24,39,0.55); backdrop-filter: blur(3px); z-index: 9000; display: flex; align-items: center; justify-content: center; padding: 16px; animation: fadeIn 0.15s ease-out; }
+    .modal { background: #FFFFFF; border-radius: var(--radius-lg); box-shadow: var(--shadow-md); max-width: 560px; width: 100%; max-height: 90vh; overflow-y: auto; border: 1px solid var(--border); }
+    .modal-header { padding: 18px 22px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+    .modal-body { padding: 20px 22px; }
+    .modal-footer { padding: 14px 22px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 10px; background: var(--bg-subtle); }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+    /* =========================================================================
+       3. LANDING PAGE STYLES
+       ========================================================================= */
+    .landing-shell { min-height: 100vh; background: #FFFFFF; }
+    .landing-nav { position: sticky; top: 0; z-index: 40; background: rgba(255,255,255,0.92); backdrop-filter: blur(10px); border-bottom: 1px solid var(--border); }
+    .landing-nav-inner { max-width: 1200px; margin: 0 auto; padding: 14px 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .brand-lockup { display: flex; align-items: center; gap: 12px; font-weight: 800; font-family: 'Plus Jakarta Sans', sans-serif; }
+    .brand-mark { width: 38px; height: 38px; border-radius: 10px; background: var(--primary); display: inline-flex; align-items: center; justify-content: center; color: #FFFFFF; flex-shrink: 0; box-shadow: 0 4px 10px rgba(79,70,229,0.25); }
+    .landing-links { display: flex; align-items: center; gap: 28px; font-size: 0.875rem; font-weight: 500; color: var(--text-secondary); }
+    .landing-links a:hover { color: var(--primary); }
+
+    .hero-section { background: linear-gradient(180deg, #F5F7FB 0%, #FFFFFF 100%); padding: 64px 24px 72px; border-bottom: 1px solid var(--border); }
+    .hero-grid { max-width: 1200px; margin: 0 auto; display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 48px; align-items: center; }
+    .hero-title { font-size: clamp(2rem, 3.6vw, 3rem); font-weight: 800; line-height: 1.12; margin: 16px 0 18px; }
+    .hero-desc { font-size: 1.05rem; color: var(--text-secondary); margin-bottom: 28px; max-width: 540px; }
+    .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 28px; }
+    .hero-meta { display: flex; flex-wrap: wrap; gap: 20px; font-size: 0.8125rem; color: var(--text-secondary); }
+    .hero-meta span { display: inline-flex; align-items: center; gap: 6px; }
+
+    .hero-preview-card { background: #FFFFFF; border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-md); overflow: hidden; }
+    .preview-bar { background: #111827; color: #F9FAFB; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; font-size: 0.78rem; }
+    .preview-dots { display: flex; gap: 6px; }
+    .preview-dots i { width: 9px; height: 9px; border-radius: 50%; background: #374151; display: block; }
+    .preview-body { padding: 20px; background: var(--bg-app); }
+    .scanner-frame { background: #111827; border-radius: var(--radius-md); padding: 22px; color: #FFFFFF; display: flex; align-items: center; gap: 18px; margin-bottom: 14px; }
+    .face-reticle { width: 92px; height: 92px; border: 2px solid var(--secondary); border-radius: 14px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; background: rgba(99,102,241,0.12); }
+    .mini-stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .mini-stat { background: #FFFFFF; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px; }
+    .mini-stat small { font-size: 0.72rem; color: var(--text-secondary); display: block; }
+    .mini-stat strong { font-size: 1.05rem; color: var(--text-main); }
+
+    .landing-section { max-width: 1200px; margin: 0 auto; padding: 68px 24px; }
+    .section-header { text-align: center; max-width: 640px; margin: 0 auto 44px; }
+    .section-header h2 { font-size: 1.85rem; margin: 10px 0 10px; }
+    .section-header p { color: var(--text-secondary); font-size: 0.95rem; }
+    .features-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+    .feature-card { padding: 24px; border: 1px solid var(--border); border-radius: var(--radius-md); background: #FFFFFF; transition: transform var(--transition), box-shadow var(--transition); }
+    .feature-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-md); }
+    .feature-icon { width: 44px; height: 44px; border-radius: 10px; background: var(--primary-soft); color: var(--primary); display: inline-flex; align-items: center; justify-content: center; margin-bottom: 16px; }
+    .feature-card h3 { font-size: 1.02rem; margin-bottom: 8px; }
+    .feature-card p { font-size: 0.875rem; color: var(--text-secondary); }
+    .steps-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
+    .step-card { background: var(--bg-app); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 22px; }
+    .step-num { width: 30px; height: 30px; border-radius: 8px; background: var(--primary); color: #FFFFFF; font-weight: 700; font-size: 0.85rem; display: inline-flex; align-items: center; justify-content: center; margin-bottom: 14px; }
+    .step-card h4 { font-size: 0.96rem; margin-bottom: 6px; }
+    .step-card p { font-size: 0.83rem; color: var(--text-secondary); }
+    .landing-footer { background: #111827; color: #D1D5DB; padding: 32px 24px; font-size: 0.84rem; }
+    .landing-footer-inner { max-width: 1200px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; }
+
+    /* =========================================================================
+       4. AUTHENTICATION PAGES
+       ========================================================================= */
+    .auth-shell { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; background: var(--bg-app); }
+    .auth-container { max-width: 920px; width: 100%; display: grid; grid-template-columns: 0.92fr 1.08fr; background: #FFFFFF; border-radius: var(--radius-lg); border: 1px solid var(--border); box-shadow: var(--shadow-md); overflow: hidden; }
+    .auth-brand-panel { background: #111827; color: #FFFFFF; padding: 40px 34px; display: flex; flex-direction: column; justify-content: space-between; }
+    .auth-brand-panel h2 { color: #FFFFFF; font-size: 1.5rem; margin-top: 24px; margin-bottom: 10px; }
+    .auth-brand-panel p { color: #9CA3AF; font-size: 0.88rem; }
+    .auth-list { list-style: none; margin-top: 28px; display: flex; flex-direction: column; gap: 12px; font-size: 0.85rem; color: #E5E7EB; }
+    .auth-list li { display: flex; align-items: center; gap: 10px; }
+    .auth-form-panel { padding: 40px 38px; }
+    .auth-tabs { display: inline-flex; background: var(--bg-app); padding: 4px; border-radius: var(--radius-sm); border: 1px solid var(--border); margin-bottom: 22px; }
+    .auth-tab { border: none; background: transparent; padding: 8px 14px; font-size: 0.82rem; font-weight: 600; color: var(--text-secondary); border-radius: 6px; cursor: pointer; }
+    .auth-tab.active { background: #FFFFFF; color: var(--primary); box-shadow: var(--shadow-xs); }
+
+    /* =========================================================================
+       5. AUTHENTICATED SAAS WORKSPACE
+       ========================================================================= */
+    .app-shell { display: flex; min-height: 100vh; }
+    .sidebar { width: var(--sidebar-width); background: var(--bg-sidebar); color: #E5E7EB; display: flex; flex-direction: column; position: fixed; inset: 0 auto 0 0; z-index: 60; transition: transform 0.24s ease; }
+    .sidebar-header { padding: 20px 20px 18px; border-bottom: 1px solid rgba(255,255,255,0.08); display: flex; align-items: center; justify-content: space-between; }
+    .sidebar-brand { display: flex; align-items: center; gap: 11px; }
+    .sidebar-brand-text strong { display: block; font-family: 'Plus Jakarta Sans', sans-serif; font-size: 0.92rem; color: #FFFFFF; }
+    .sidebar-brand-text span { display: block; font-size: 0.68rem; color: #818CF8; font-weight: 600; letter-spacing: 0.05em; }
+    .sidebar-nav { flex: 1; padding: 16px 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+    .nav-section-label { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.08em; color: #6B7280; font-weight: 700; padding: 10px 12px 6px; }
+    .nav-item { display: flex; align-items: center; gap: 11px; width: 100%; padding: 10px 12px; border-radius: var(--radius-sm); border: none; background: transparent; color: #9CA3AF; font-size: 0.875rem; font-weight: 500; cursor: pointer; transition: all var(--transition); text-align: left; position: relative; }
+    .nav-item:hover { background: var(--bg-sidebar-hover); color: #F9FAFB; }
+    .nav-item.active { background: rgba(79,70,229,0.18); color: #FFFFFF; font-weight: 600; }
+    .nav-item.active::before { content: ""; position: absolute; left: 0; top: 7px; bottom: 7px; width: 3px; border-radius: 0 3px 3px 0; background: var(--secondary); }
+    .sidebar-footer { padding: 14px 12px 16px; border-top: 1px solid rgba(255,255,255,0.08); }
+    .teacher-pill { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: var(--radius-sm); background: rgba(255,255,255,0.05); cursor: pointer; margin-bottom: 10px; transition: background var(--transition); }
+    .teacher-pill:hover { background: rgba(255,255,255,0.1); }
+    .teacher-pill-name { font-size: 0.83rem; font-weight: 600; color: #FFFFFF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .teacher-pill-role { font-size: 0.72rem; color: #9CA3AF; }
+    .sidebar-overlay { position: fixed; inset: 0; background: rgba(17,24,39,0.5); z-index: 55; display: none; }
+    .sidebar-overlay.open { display: block; }
+
+    .main-area { flex: 1; margin-left: var(--sidebar-width); display: flex; flex-direction: column; min-width: 0; }
+    .topbar { height: var(--topbar-height); background: #FFFFFF; border-bottom: 1px solid var(--border); padding: 0 26px; display: flex; align-items: center; justify-content: space-between; gap: 16px; position: sticky; top: 0; z-index: 30; }
+    .topbar-left { display: flex; align-items: center; gap: 14px; min-width: 0; }
+    .mobile-menu-btn { display: none; border: 1px solid var(--border); background: #FFFFFF; border-radius: var(--radius-sm); padding: 8px; cursor: pointer; color: var(--text-main); }
+    .topbar-search { position: relative; width: 260px; }
+    .topbar-search input { width: 100%; padding: 8px 12px 8px 34px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg-app); font-size: 0.84rem; outline: none; }
+    .topbar-search input:focus { background: #FFFFFF; border-color: var(--primary); }
+    .topbar-search .search-icon { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--text-muted); pointer-events: none; }
+    .topbar-right { display: flex; align-items: center; gap: 12px; }
+    .date-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; background: var(--bg-app); border: 1px solid var(--border); border-radius: 999px; font-size: 0.78rem; font-weight: 600; color: var(--text-secondary); }
+    .icon-btn { position: relative; width: 38px; height: 38px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: #FFFFFF; color: var(--text-secondary); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: all var(--transition); }
+    .icon-btn:hover { background: var(--bg-subtle); color: var(--text-main); }
+    .notif-dot { position: absolute; top: 8px; right: 9px; width: 7px; height: 7px; border-radius: 50%; background: var(--danger); }
+
+    .dropdown-wrap { position: relative; }
+    .dropdown-menu { position: absolute; right: 0; top: calc(100% + 8px); width: 260px; background: #FFFFFF; border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow-md); z-index: 80; overflow: hidden; }
+    .dropdown-header { padding: 12px 14px; border-bottom: 1px solid var(--border); font-size: 0.8rem; font-weight: 700; }
+    .dropdown-item { width: 100%; padding: 10px 14px; border: none; background: transparent; text-align: left; font-size: 0.84rem; color: var(--text-main); display: flex; align-items: center; gap: 9px; cursor: pointer; }
+    .dropdown-item:hover { background: var(--bg-subtle); }
+
+    .page-content { padding: 24px 26px 40px; max-width: 1440px; width: 100%; margin: 0 auto; }
+    .page-view { animation: pageSlideIn 0.2s ease-out; }
+    @keyframes pageSlideIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+    .page-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 22px; }
+    .page-title { font-size: 1.45rem; font-weight: 800; }
+    .page-subtitle { font-size: 0.875rem; color: var(--text-secondary); margin-top: 3px; }
+
+    /* =========================================================================
+       6. DASHBOARD & MODULE SPECIFIC LAYOUTS
+       ========================================================================= */
+    .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; margin-bottom: 22px; }
+    .stat-card { padding: 20px; display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
+    .stat-label { font-size: 0.8125rem; font-weight: 600; color: var(--text-secondary); }
+    .stat-value { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 1.85rem; font-weight: 800; margin: 6px 0 4px; color: var(--text-main); }
+    .stat-meta { font-size: 0.76rem; color: var(--text-secondary); }
+    .stat-icon { width: 44px; height: 44px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+
+    .dashboard-grid { display: grid; grid-template-columns: 1.45fr 1fr; gap: 20px; margin-bottom: 20px; }
+    .chart-box { position: relative; height: 270px; width: 100%; }
+    .quick-actions-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 22px; }
+    .quick-action-btn { background: #FFFFFF; border: 1px solid var(--border); border-radius: var(--radius-md); padding: 15px 16px; display: flex; align-items: center; gap: 12px; cursor: pointer; text-align: left; transition: all var(--transition); box-shadow: var(--shadow-xs); }
+    .quick-action-btn:hover { border-color: var(--primary); transform: translateY(-2px); box-shadow: var(--shadow-sm); }
+
+    .split-grid { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 22px; align-items: start; }
+    .form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+
+    .camera-stage { position: relative; background: #0B1120; border-radius: var(--radius-md); overflow: hidden; aspect-ratio: 4 / 3; display: flex; align-items: center; justify-content: center; border: 1px solid #1F2937; }
+    .camera-stage video { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .camera-placeholder { text-align: center; color: #9CA3AF; padding: 24px; }
+    .camera-overlay-guide { position: absolute; inset: 14% 24%; border: 2px dashed rgba(99,102,241,0.75); border-radius: 18px; pointer-events: none; }
+
+    .photo-gallery { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+    .photo-thumb-item { position: relative; width: 82px; height: 82px; border-radius: var(--radius-sm); overflow: hidden; border: 2px solid var(--border); }
+    .photo-thumb-item img { width: 100%; height: 100%; object-fit: cover; }
+    .photo-remove-btn { position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; border-radius: 50%; border: none; background: rgba(17,24,39,0.78); color: #FFFFFF; font-size: 12px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+
+    .filter-bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+    .filter-field { display: flex; flex-direction: column; gap: 4px; min-width: 150px; flex: 1; }
+    .filter-field label { font-size: 0.74rem; font-weight: 600; color: var(--text-secondary); }
+
+    .rec-banner { padding: 14px 16px; border-radius: var(--radius-md); display: flex; align-items: center; gap: 12px; border: 1px solid var(--border); background: var(--bg-subtle); margin-bottom: 18px; }
+    .rec-banner.state-success { background: var(--success-soft); border-color: #86EFAC; color: #14532D; }
+    .rec-banner.state-danger  { background: var(--danger-soft); border-color: #FCA5A5; color: #7F1D1D; }
+    .rec-banner.state-warning { background: var(--warning-soft); border-color: #FCD34D; color: #78350F; }
+    .rec-banner.state-info    { background: var(--primary-soft); border-color: #A5B4FC; color: #312E81; }
+
+    .student-id-card { display: flex; align-items: center; gap: 16px; padding: 16px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-subtle); margin-bottom: 16px; }
+    .student-id-photo { width: 84px; height: 84px; border-radius: var(--radius-md); object-fit: cover; background: #E5E7EB; display: flex; align-items: center; justify-content: center; color: var(--text-secondary); flex-shrink: 0; }
+    .pagination-bar { display: flex; align-items: center; justify-content: space-between; padding: 14px 20px; border-top: 1px solid var(--border); font-size: 0.84rem; color: var(--text-secondary); flex-wrap: wrap; gap: 10px; }
+    .tabs-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+    .tab-pill { padding: 8px 14px; border-radius: 999px; border: 1px solid var(--border); background: #FFFFFF; font-size: 0.82rem; font-weight: 600; color: var(--text-secondary); cursor: pointer; transition: all var(--transition); }
+    .tab-pill:hover { border-color: var(--primary); color: var(--primary); }
+    .tab-pill.active { background: var(--primary); color: #FFFFFF; border-color: var(--primary); }
+
+    @media (max-width: 1120px) {
+      .stats-grid { grid-template-columns: repeat(2, 1fr); }
+      .quick-actions-grid { grid-template-columns: repeat(2, 1fr); }
+      .dashboard-grid { grid-template-columns: 1fr; }
+      .split-grid { grid-template-columns: 1fr; }
+      .features-grid { grid-template-columns: repeat(2, 1fr); }
+      .steps-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 860px) {
+      .hero-grid { grid-template-columns: 1fr; gap: 32px; }
+      .auth-container { grid-template-columns: 1fr; }
+      .auth-brand-panel { padding: 28px 24px; }
+      .landing-links { display: none; }
+      .sidebar { transform: translateX(-100%); }
+      .sidebar.open { transform: translateX(0); }
+      .main-area { margin-left: 0; }
+      .mobile-menu-btn { display: inline-flex; }
+      .topbar-search { display: none; }
+      .date-chip { display: none; }
+    }
+    @media (max-width: 600px) {
+      .page-content { padding: 16px 14px 32px; }
+      .topbar { padding: 0 14px; }
+      .stats-grid { grid-template-columns: 1fr; }
+      .quick-actions-grid { grid-template-columns: 1fr; }
+      .features-grid { grid-template-columns: 1fr; }
+      .steps-grid { grid-template-columns: 1fr; }
+      .form-grid-2 { grid-template-columns: 1fr; }
+      .card-body { padding: 16px; }
+      .card-header { padding: 14px 16px; }
+      .auth-form-panel { padding: 28px 20px; }
+      .student-id-card { flex-direction: column; text-align: center; }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <div id="modal-root" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal" id="modal-box">
+      <div class="modal-header">
+        <h3 id="modal-title" style="font-size:1.05rem;">Modal Title</h3>
+        <button type="button" class="icon-btn" id="modal-close-btn" aria-label="Close modal">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+      <div class="modal-body" id="modal-body"></div>
+      <div class="modal-footer" id="modal-footer"></div>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       VIEW 1: LANDING / WELCOME PAGE
+       ======================================================================= -->
+  <section id="view-landing" class="landing-shell">
+    <header class="landing-nav">
+      <div class="landing-nav-inner">
+        <a href="#top" class="brand-lockup">
+          <span class="brand-mark">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="10" r="3"/><path d="M7 18a5 5 0 0 1 10 0"/></svg>
+          </span>
+          <span>SMART ATTENDANCE <span style="color:var(--primary);">PRO</span></span>
+        </a>
+        <nav class="landing-links">
+          <a href="#features">Features</a>
+          <a href="#how-it-works">How It Works</a>
+          <a href="#security">Security</a>
+        </nav>
+        <div style="display:flex; gap:10px;">
+          <button type="button" class="btn btn-secondary btn-sm" id="landing-register-btn">Create Account</button>
+          <button type="button" class="btn btn-primary btn-sm" id="landing-login-btn">Teacher Login</button>
+        </div>
+      </div>
+    </header>
+
+    <section class="hero-section" id="top">
+      <div class="hero-grid">
+        <div>
+          <span class="badge badge-primary"><span class="dot"></span> Python Flask &bull; OpenCV LBPH &bull; SQLite</span>
+          <h1 class="hero-title">Smarter Attendance. Simpler School Management.</h1>
+          <p class="hero-desc">
+            A secure, teacher-authenticated classroom attendance platform. Enroll student photographs privately,
+            verify faces in real time with OpenCV Haar Cascade &amp; LBPH, prevent duplicate session logs, and
+            export CSV &amp; Excel reports.
+          </p>
+          <div class="hero-actions">
+            <button type="button" class="btn btn-primary btn-lg" id="hero-login-btn">
+              <i data-lucide="log-in"></i> <span id="hero-login-label">Teacher Login</span>
+            </button>
+          </div>
+          <div class="hero-meta">
+            <span><i data-lucide="shield-check" style="width:16px;color:var(--success);"></i> Strict Teacher Session Auth &amp; CSRF</span>
+            <span><i data-lucide="camera" style="width:16px;color:var(--primary);"></i> Real OpenCV LBPH Recognition</span>
+            <span><i data-lucide="file-spreadsheet" style="width:16px;color:var(--secondary);"></i> Pandas CSV &amp; Excel Exports</span>
+          </div>
+        </div>
+
+        <div class="hero-preview-card">
+          <div class="preview-bar">
+            <div class="preview-dots"><i></i><i></i><i></i></div>
+            <span>Real-Time AI Verification Pipeline</span>
+            <span class="badge badge-success" style="padding:2px 8px;font-size:0.7rem;">Protected</span>
+          </div>
+          <div class="preview-body">
+            <div class="scanner-frame">
+              <div class="face-reticle">
+                <i data-lucide="scan-face" style="width:42px;height:42px;color:#A5B4FC;"></i>
+              </div>
+              <div style="min-width:0;">
+                <span class="badge badge-success" style="margin-bottom:8px;">Haar Cascade + LBPH</span>
+                <div style="font-weight:700;font-size:1rem;">Teacher-Only Attendance Control</div>
+                <div style="font-size:0.8rem;color:#9CA3AF;margin-top:4px;">
+                  Only authenticated teachers can register students, inspect photos, or mark classroom attendance.
+                </div>
+              </div>
+            </div>
+            <div class="mini-stats-row">
+              <div class="mini-stat"><small>Detection</small><strong>Haar Cascade</strong></div>
+              <div class="mini-stat"><small>Recognition</small><strong>OpenCV LBPH</strong></div>
+              <div class="mini-stat"><small>Database</small><strong>Parameterized SQL</strong></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="landing-section" id="features">
+      <div class="section-header">
+        <span class="badge badge-primary">Core Capabilities</span>
+        <h2>Built for Real Classrooms</h2>
+        <p>Every endpoint is protected by Flask session authentication, CSRF verification, and server-side validation.</p>
+      </div>
+      <div class="features-grid">
+        <div class="feature-card">
+          <div class="feature-icon"><i data-lucide="lock"></i></div>
+          <h3>Strict Teacher Login</h3>
+          <p>Only authenticated teachers with a verified username and hashed password can add students or mark attendance.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon"><i data-lucide="scan-face"></i></div>
+          <h3>OpenCV Haar + LBPH</h3>
+          <p>Browser WebRTC frames are verified on the Flask server using Haar Cascade face detection and LBPH histograms.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon"><i data-lucide="user-plus"></i></div>
+          <h3>Private Photo Enrollment</h3>
+          <p>Rejects blank, multi-face, or invalid images and stores student photos privately outside static directories.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon"><i data-lucide="shield-alert"></i></div>
+          <h3>Manual Verification Guard</h3>
+          <p>Unknown faces are rejected and low-confidence matches require explicit manual review by the teacher.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon"><i data-lucide="calendar-check"></i></div>
+          <h3>Duplicate Prevention</h3>
+          <p>SQL unique constraints guarantee at most one attendance entry per student, date, and session.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon"><i data-lucide="download"></i></div>
+          <h3>Real CSV &amp; Excel Exports</h3>
+          <p>Generates daily, weekly, monthly, student-wise, and class-wise reports via Pandas and OpenPyXL.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="landing-section" id="how-it-works" style="padding-top:10px;">
+      <div class="section-header">
+        <span class="badge badge-primary">Workflow</span>
+        <h2>How Smart Attendance Pro Works</h2>
+      </div>
+      <div class="steps-grid">
+        <div class="step-card"><div class="step-num">1</div><h4>Teacher Sign In</h4><p>First-time setup creates the initial teacher account, then locks public registration.</p></div>
+        <div class="step-card"><div class="step-num">2</div><h4>Enroll Students</h4><p>Teacher captures or uploads consenting student photos to train LBPH recognition.</p></div>
+        <div class="step-card"><div class="step-num">3</div><h4>Verify Attendance</h4><p>Live camera frames are matched against the trained LBPH model in Flask.</p></div>
+        <div class="step-card"><div class="step-num">4</div><h4>Analyze &amp; Export</h4><p>Review absent students, daily trends, and download CSV or Excel reports.</p></div>
+      </div>
+    </section>
+
+    <section class="landing-section" id="security" style="padding-top:10px;">
+      <div class="card">
+        <div class="card-body" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:20px;">
+          <div style="max-width:680px;">
+            <span class="badge badge-success" style="margin-bottom:8px;">Protected Teacher Access</span>
+            <h3 style="margin-bottom:6px;">Authentication Required for All Data Operations</h3>
+            <p style="font-size:0.88rem;color:var(--text-secondary);">
+              Unauthenticated visitors cannot view student lists, access private student photographs, register students,
+              or record attendance. Sign in with your teacher credentials to open the workspace.
+            </p>
+          </div>
+          <button type="button" class="btn btn-primary" id="arch-login-btn">Go to Teacher Login</button>
+        </div>
+      </div>
+    </section>
+
+    <footer class="landing-footer">
+      <div class="landing-footer-inner">
+        <div><strong>SMART ATTENDANCE PRO</strong> &mdash; Class 12 Computer Science Practical Project</div>
+        <div>Python Flask &bull; OpenCV Haar Cascade &amp; LBPH &bull; SQL</div>
+      </div>
+    </footer>
+  </section>
+
+  <!-- =======================================================================
+       VIEW 2: TEACHER LOGIN & FIRST-TIME SETUP
+       ======================================================================= -->
+  <section id="view-auth" class="auth-shell hidden">
+    <div class="auth-container">
+      <div class="auth-brand-panel">
+        <div>
+          <div class="brand-lockup" style="color:#FFFFFF;">
+            <span class="brand-mark">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="10" r="3"/><path d="M7 18a5 5 0 0 1 10 0"/></svg>
+            </span>
+            <span>SMART ATTENDANCE <span style="color:#818CF8;">PRO</span></span>
+          </div>
+          <h2>Teacher Authentication</h2>
+          <p>Only authorized teachers with valid credentials can access student records and attendance controls.</p>
+          <ul class="auth-list">
+            <li><i data-lucide="check-circle-2" style="width:16px;color:#4ADE80;"></i> Each teacher creates their own login</li>
+            <li><i data-lucide="check-circle-2" style="width:16px;color:#4ADE80;"></i> Werkzeug salted password hashing</li>
+            <li><i data-lucide="check-circle-2" style="width:16px;color:#4ADE80;"></i> CSRF-protected Flask sessions</li>
+          </ul>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" id="auth-back-landing" style="align-self:flex-start;margin-top:28px;">
+          <i data-lucide="arrow-left"></i> Back to Home
+        </button>
+      </div>
+
+      <div class="auth-form-panel">
+        <div class="auth-tabs" role="tablist">
+          <button type="button" class="auth-tab active" id="tab-login-btn">Teacher Login</button>
+          <button type="button" class="auth-tab" id="tab-setup-btn">Create Teacher Account</button>
+        </div>
+
+        <!-- Login Form -->
+        <form id="login-form" novalidate>
+          <h3 style="font-size:1.3rem;margin-bottom:4px;">Teacher Sign In</h3>
+          <p style="font-size:0.84rem;color:var(--text-secondary);margin-bottom:22px;">
+            Enter your teacher username and password to manage student data and attendance.
+          </p>
+
+          <div class="form-group">
+            <label class="form-label" for="login-username">Teacher Username <span class="req">*</span></label>
+            <input class="form-control" id="login-username" type="text" placeholder="Enter your username" autocomplete="username" />
+            <span class="form-error" id="err-login-username"></span>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="login-password">Password <span class="req">*</span></label>
+            <div class="input-with-action">
+              <input class="form-control" id="login-password" type="password" placeholder="Enter your password" autocomplete="current-password" />
+              <button type="button" class="input-action-btn" data-toggle-pw="login-password" aria-label="Toggle password visibility">
+                <i data-lucide="eye"></i>
+              </button>
+            </div>
+            <span class="form-error" id="err-login-password"></span>
+          </div>
+
+          <div id="login-global-error" class="alert alert-danger hidden" style="margin-bottom:16px;"></div>
+
+          <button type="submit" class="btn btn-primary" style="width:100%;" id="login-submit-btn">
+            Sign In to Dashboard
+          </button>
+        </form>
+
+        <!-- Self-Service Teacher Registration Form -->
+        <form id="setup-form" class="hidden" novalidate>
+          <h3 style="font-size:1.3rem;margin-bottom:4px;">Create Teacher Account</h3>
+          <p style="font-size:0.84rem;color:var(--text-secondary);margin-bottom:18px;">
+            Register your own teacher username and password to manage students and attendance.
+          </p>
+
+          <div class="form-group">
+            <label class="form-label" for="setup-name">Teacher Full Name <span class="req">*</span></label>
+            <input class="form-control" id="setup-name" type="text" placeholder="e.g. Anita Verma" />
+            <span class="form-error" id="err-setup-name"></span>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="setup-username">Username <span class="req">*</span></label>
+            <input class="form-control" id="setup-username" type="text" placeholder="e.g. anita_verma" />
+            <span class="form-error" id="err-setup-username"></span>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label class="form-label" for="setup-password">Password <span class="req">*</span></label>
+              <div class="input-with-action">
+                <input class="form-control" id="setup-password" type="password" placeholder="Min 6 chars" />
+                <button type="button" class="input-action-btn" data-toggle-pw="setup-password" aria-label="Toggle password visibility">
+                  <i data-lucide="eye"></i>
+                </button>
+              </div>
+              <span class="form-error" id="err-setup-password"></span>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="setup-confirm">Confirm Password <span class="req">*</span></label>
+              <input class="form-control" id="setup-confirm" type="password" placeholder="Repeat password" />
+              <span class="form-error" id="err-setup-confirm"></span>
+            </div>
+          </div>
+
+          <div class="form-group hidden" id="setup-code-group">
+            <label class="form-label" for="setup-code">School Teacher Code <span class="req">*</span></label>
+            <input class="form-control" id="setup-code" type="password" placeholder="Enter school registration code" />
+            <span class="form-error" id="err-setup-code"></span>
+          </div>
+
+          <div id="setup-global-error" class="alert alert-danger hidden" style="margin-bottom:14px;"></div>
+
+          <button type="submit" class="btn btn-primary" style="width:100%;" id="setup-submit-btn">
+            Create Teacher Account &amp; Sign In
+          </button>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <!-- =======================================================================
+       VIEW 3: AUTHENTICATED APPLICATION WORKSPACE
+       ======================================================================= -->
+  <div id="app-shell" class="app-shell hidden">
+    <div id="sidebar-overlay" class="sidebar-overlay"></div>
+
+    <aside id="sidebar" class="sidebar" aria-label="Primary Sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-brand">
+          <span class="brand-mark" style="width:34px;height:34px;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="10" r="3"/><path d="M7 18a5 5 0 0 1 10 0"/></svg>
+          </span>
+          <div class="sidebar-brand-text">
+            <strong>SMART ATTENDANCE</strong>
+            <span>PRO &bull; LIVE SYSTEM</span>
+          </div>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <div class="nav-section-label">Workspace</div>
+        <button type="button" class="nav-item active" data-route="dashboard"><i data-lucide="layout-dashboard" style="width:18px;"></i> Overview</button>
+        <button type="button" class="nav-item" data-route="ai-attendance"><i data-lucide="scan-face" style="width:18px;"></i> AI Attendance</button>
+
+        <div class="nav-section-label">Directory</div>
+        <button type="button" class="nav-item" data-route="students"><i data-lucide="users" style="width:18px;"></i> Students</button>
+        <button type="button" class="nav-item" data-route="register"><i data-lucide="user-plus" style="width:18px;"></i> Register Student</button>
+
+        <div class="nav-section-label">Attendance &amp; Insights</div>
+        <button type="button" class="nav-item" data-route="records"><i data-lucide="clipboard-check" style="width:18px;"></i> Attendance Records</button>
+        <button type="button" class="nav-item" data-route="reports"><i data-lucide="bar-chart-2" style="width:18px;"></i> Reports &amp; Analytics</button>
+
+        <div class="nav-section-label">System</div>
+        <button type="button" class="nav-item" data-route="settings"><i data-lucide="settings" style="width:18px;"></i> Settings</button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="teacher-pill" id="sidebar-profile-btn" title="Open Teacher Profile">
+          <span class="avatar" id="sidebar-avatar" style="width:36px;height:36px;background:#4F46E5;color:#fff;border:none;">T</span>
+          <div style="min-width:0;flex:1;">
+            <div class="teacher-pill-name" id="sidebar-teacher-name">Teacher</div>
+            <div class="teacher-pill-role">View Profile</div>
+          </div>
+          <i data-lucide="chevron-right" style="width:16px;color:#9CA3AF;"></i>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" id="sidebar-logout-btn" style="width:100%;background:#1F2937;border-color:#374151;color:#F9FAFB;">
+          <i data-lucide="log-out" style="width:15px;"></i> Logout
+        </button>
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="mobile-menu-btn" id="mobile-menu-btn" aria-label="Open navigation menu">
+            <i data-lucide="menu" style="width:20px;"></i>
+          </button>
+          <div class="topbar-search">
+            <i data-lucide="search" class="search-icon" style="width:16px;"></i>
+            <input type="search" id="global-search-input" placeholder="Search students by name or roll..." />
+          </div>
+          <span class="badge badge-success"><span class="dot"></span> Live Backend</span>
+        </div>
+
+        <div class="topbar-right">
+          <span class="date-chip" id="topbar-date-chip">
+            <i data-lucide="calendar" style="width:14px;"></i>
+            <span id="topbar-date-text">Today</span>
+          </span>
+
+          <div class="dropdown-wrap">
+            <button type="button" class="icon-btn" id="notif-btn" aria-label="Notifications">
+              <i data-lucide="bell" style="width:18px;"></i>
+              <span class="notif-dot hidden" id="notif-dot"></span>
+            </button>
+            <div id="notif-dropdown" class="dropdown-menu hidden">
+              <div class="dropdown-header">Activity &amp; System Alerts</div>
+              <div id="notif-list" style="max-height:240px;overflow-y:auto;"></div>
+            </div>
+          </div>
+
+          <div class="dropdown-wrap">
+            <button type="button" class="btn btn-secondary btn-sm" id="topbar-profile-btn" style="padding:4px 10px 4px 5px;border-radius:999px;">
+              <span class="avatar" id="topbar-avatar" style="width:28px;height:28px;font-size:0.75rem;">T</span>
+              <span id="topbar-teacher-name" style="max-width:120px;overflow:hidden;text-overflow:ellipsis;">Teacher</span>
+              <i data-lucide="chevron-down" style="width:14px;color:var(--text-secondary);"></i>
+            </button>
+            <div id="profile-dropdown" class="dropdown-menu hidden" style="width:210px;">
+              <button type="button" class="dropdown-item" data-route="profile"><i data-lucide="user" style="width:15px;"></i> Teacher Profile</button>
+              <button type="button" class="dropdown-item" data-route="settings"><i data-lucide="settings" style="width:15px;"></i> Settings</button>
+              <div style="border-top:1px solid var(--border);"></div>
+              <button type="button" class="dropdown-item" id="topbar-logout-btn" style="color:var(--danger);"><i data-lucide="log-out" style="width:15px;"></i> Logout</button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main class="page-content">
+
+        <!-- PAGE 1: DASHBOARD -->
+        <section id="page-dashboard" class="page-view">
+          <div class="page-header">
+            <div>
+              <h1 class="page-title" id="dash-welcome">Welcome back, Teacher</h1>
+              <p class="page-subtitle">Live classroom attendance analytics from SQL database records.</p>
+            </div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-secondary btn-sm" data-route="register">
+                <i data-lucide="user-plus"></i> Register Student
+              </button>
+              <button type="button" class="btn btn-primary btn-sm" data-route="ai-attendance">
+                <i data-lucide="scan-face"></i> Start AI Attendance
+              </button>
+            </div>
+          </div>
+
+          <div id="dash-skeleton" class="stats-grid hidden">
+            <div class="card stat-card"><div class="skeleton" style="width:100%;height:74px;"></div></div>
+            <div class="card stat-card"><div class="skeleton" style="width:100%;height:74px;"></div></div>
+            <div class="card stat-card"><div class="skeleton" style="width:100%;height:74px;"></div></div>
+            <div class="card stat-card"><div class="skeleton" style="width:100%;height:74px;"></div></div>
+          </div>
+
+          <div id="dash-stats-grid" class="stats-grid">
+            <div class="card stat-card">
+              <div><div class="stat-label">Total Students</div><div class="stat-value" id="stat-total-students">0</div><div class="stat-meta">Registered in database</div></div>
+              <span class="stat-icon" style="background:var(--primary-soft);color:var(--primary);"><i data-lucide="users"></i></span>
+            </div>
+            <div class="card stat-card">
+              <div><div class="stat-label">Present Today</div><div class="stat-value" id="stat-present-today">0</div><div class="stat-meta">AI &amp; manually verified</div></div>
+              <span class="stat-icon" style="background:var(--success-soft);color:var(--success);"><i data-lucide="user-check"></i></span>
+            </div>
+            <div class="card stat-card">
+              <div><div class="stat-label">Absent Today</div><div class="stat-value" id="stat-absent-today">0</div><div class="stat-meta">Unmarked or absent</div></div>
+              <span class="stat-icon" style="background:var(--warning-soft);color:#B45309;"><i data-lucide="user-x"></i></span>
+            </div>
+            <div class="card stat-card">
+              <div><div class="stat-label">Attendance Percentage</div><div class="stat-value" id="stat-attendance-pct">0.0%</div><div class="stat-meta">Today's attendance rate</div></div>
+              <span class="stat-icon" style="background:#E0E7FF;color:var(--secondary);"><i data-lucide="trending-up"></i></span>
+            </div>
+          </div>
+
+          <div class="quick-actions-grid">
+            <button type="button" class="quick-action-btn" data-route="register">
+              <span class="stat-icon" style="width:38px;height:38px;background:var(--primary-soft);color:var(--primary);"><i data-lucide="user-plus" style="width:18px;"></i></span>
+              <div><div style="font-weight:700;font-size:0.875rem;">Register New Student</div><div style="font-size:0.75rem;color:var(--text-secondary);">Profile &amp; LBPH enrollment</div></div>
+            </button>
+            <button type="button" class="quick-action-btn" data-route="ai-attendance">
+              <span class="stat-icon" style="width:38px;height:38px;background:var(--success-soft);color:var(--success);"><i data-lucide="camera" style="width:18px;"></i></span>
+              <div><div style="font-weight:700;font-size:0.875rem;">Start AI Attendance</div><div style="font-size:0.75rem;color:var(--text-secondary);">Live OpenCV verification</div></div>
+            </button>
+            <button type="button" class="quick-action-btn" data-route="records">
+              <span class="stat-icon" style="width:38px;height:38px;background:var(--warning-soft);color:#B45309;"><i data-lucide="clipboard-list" style="width:18px;"></i></span>
+              <div><div style="font-weight:700;font-size:0.875rem;">View Attendance</div><div style="font-size:0.75rem;color:var(--text-secondary);">Daily &amp; manual logs</div></div>
+            </button>
+            <button type="button" class="quick-action-btn" data-route="reports">
+              <span class="stat-icon" style="width:38px;height:38px;background:#E0E7FF;color:var(--secondary);"><i data-lucide="file-bar-chart" style="width:18px;"></i></span>
+              <div><div style="font-weight:700;font-size:0.875rem;">Generate Report</div><div style="font-size:0.75rem;color:var(--text-secondary);">CSV &amp; Excel exports</div></div>
+            </button>
+          </div>
+
+          <div class="dashboard-grid">
+            <div class="card">
+              <div class="card-header"><div><div class="card-title">Attendance Overview &amp; Daily Trends</div><div class="card-subtitle">Present vs absent across recent recorded days</div></div></div>
+              <div class="card-body"><div class="chart-box"><canvas id="dash-trend-chart"></canvas></div></div>
+            </div>
+            <div class="card">
+              <div class="card-header"><div><div class="card-title">Class-wise Attendance Comparison</div><div class="card-subtitle">Today's attendance rate by class &amp; section</div></div></div>
+              <div class="card-body"><div class="chart-box"><canvas id="dash-class-chart"></canvas></div></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div><div class="card-title">Recent Attendance Activity</div><div class="card-subtitle">Latest check-ins from SQL database</div></div>
+              <button type="button" class="btn btn-secondary btn-sm" data-route="records">View All Records</button>
+            </div>
+            <div class="table-wrap" id="dash-recent-wrap"></div>
+          </div>
+        </section>
+
+        <!-- PAGE 2: STUDENT REGISTRATION -->
+        <section id="page-register" class="page-view hidden">
+          <div class="page-header">
+            <div>
+              <h1 class="page-title">Register New Student</h1>
+              <p class="page-subtitle">Validates single-face presence via OpenCV Haar Cascade and trains the LBPH model.</p>
+            </div>
+          </div>
+
+          <div class="split-grid">
+            <div class="card">
+              <div class="card-header"><div><div class="card-title">Student Information</div><div class="card-subtitle">Roll numbers must be unique within the same class and section.</div></div></div>
+              <div class="card-body">
+                <form id="register-student-form" novalidate>
+                  <div class="form-group">
+                    <label class="form-label" for="reg-name">Full Name <span class="req">*</span></label>
+                    <input class="form-control" id="reg-name" type="text" placeholder="e.g. Rohan Sharma" />
+                    <span class="form-error" id="err-reg-name"></span>
+                  </div>
+                  <div class="form-grid-2">
+                    <div class="form-group">
+                      <label class="form-label" for="reg-roll">Roll Number <span class="req">*</span></label>
+                      <input class="form-control" id="reg-roll" type="text" placeholder="e.g. 101" />
+                      <span class="form-error" id="err-reg-roll"></span>
+                    </div>
+                    <div class="form-group">
+                      <label class="form-label" for="reg-adm">Admission Number</label>
+                      <input class="form-control" id="reg-adm" type="text" placeholder="e.g. ADM-2026-01" />
+                    </div>
+                  </div>
+                  <div class="form-grid-2">
+                    <div class="form-group">
+                      <label class="form-label" for="reg-class">Class <span class="req">*</span></label>
+                      <select class="form-control" id="reg-class">
+                        <option value="Class 6">Class 6</option><option value="Class 7">Class 7</option><option value="Class 8">Class 8</option>
+                        <option value="Class 9">Class 9</option><option value="Class 10">Class 10</option><option value="Class 11">Class 11</option>
+                        <option value="Class 12" selected>Class 12</option>
+                      </select>
+                    </div>
+                    <div class="form-group">
+                      <label class="form-label" for="reg-section">Section <span class="req">*</span></label>
+                      <select class="form-control" id="reg-section">
+                        <option value="A" selected>A</option><option value="B">B</option><option value="C">C</option><option value="D">D</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="form-grid-2">
+                    <div class="form-group"><label class="form-label" for="reg-guardian">Guardian Name</label><input class="form-control" id="reg-guardian" type="text" placeholder="Father's / Mother's name" /></div>
+                    <div class="form-group"><label class="form-label" for="reg-contact">Contact Number</label><input class="form-control" id="reg-contact" type="tel" placeholder="10-digit mobile number" /><span class="form-error" id="err-reg-contact"></span></div>
+                  </div>
+                  <div class="form-group" style="margin-top:4px;">
+                    <label style="display:flex;align-items:flex-start;gap:10px;font-size:0.82rem;color:var(--text-secondary);cursor:pointer;">
+                      <input type="checkbox" id="reg-consent" style="margin-top:3px;accent-color:var(--primary);" />
+                      <span>I confirm that student/guardian consent has been obtained to enroll photographs for attendance recognition.</span>
+                    </label>
+                    <span class="form-error" id="err-reg-consent"></span>
+                  </div>
+                  <div id="reg-success-banner" class="alert alert-success hidden" style="margin-bottom:14px;"></div>
+                  <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                    <button type="submit" class="btn btn-primary" id="reg-submit-btn"><i data-lucide="save"></i> Register Student &amp; Train LBPH</button>
+                    <button type="button" class="btn btn-secondary" id="reg-reset-btn">Reset Form</button>
+                  </div>
+                </form>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div><div class="card-title">Photo Enrollment</div><div class="card-subtitle">Capture 1&ndash;5 clear single-face photos or upload JPG/PNG (max 5 MB).</div></div>
+                <span class="badge badge-neutral" id="reg-cam-status">Camera Idle</span>
+              </div>
+              <div class="card-body">
+                <div class="camera-stage">
+                  <video id="reg-video" class="hidden" autoplay playsinline muted></video>
+                  <div class="camera-overlay-guide hidden" id="reg-guide"></div>
+                  <div class="camera-placeholder" id="reg-cam-placeholder">
+                    <i data-lucide="camera" style="width:40px;height:40px;margin-bottom:10px;color:#818CF8;"></i>
+                    <div style="font-weight:600;color:#F9FAFB;">Webcam Preview Ready</div>
+                    <div style="font-size:0.8rem;margin-top:4px;">Click "Start Camera" or upload student photographs below.</div>
+                  </div>
+                </div>
+                <canvas id="reg-canvas" class="hidden"></canvas>
+                <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;">
+                  <button type="button" class="btn btn-primary btn-sm" id="reg-start-cam-btn"><i data-lucide="video"></i> Start Camera</button>
+                  <button type="button" class="btn btn-success btn-sm" id="reg-capture-btn" disabled><i data-lucide="aperture"></i> Capture Photo</button>
+                  <button type="button" class="btn btn-warning btn-sm" id="reg-retake-btn" disabled><i data-lucide="rotate-ccw"></i> Clear Photos</button>
+                  <button type="button" class="btn btn-secondary btn-sm" id="reg-stop-cam-btn" disabled><i data-lucide="video-off"></i> Stop</button>
+                  <label class="btn btn-secondary btn-sm" style="margin-left:auto;">
+                    <i data-lucide="upload"></i> Upload Photo
+                    <input type="file" id="reg-upload-input" accept="image/jpeg,image/png" multiple class="hidden" />
+                  </label>
+                </div>
+                <div style="margin-top:16px;">
+                  <div style="font-size:0.82rem;font-weight:600;display:flex;justify-content:space-between;">
+                    <span>Enrolled Photographs (<span id="reg-photo-count">0</span>/5)</span>
+                    <span style="color:var(--text-secondary);font-weight:400;">Stored privately on server</span>
+                  </div>
+                  <div id="reg-photo-gallery" class="photo-gallery"></div>
+                  <span class="form-error" id="err-reg-photos"></span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- PAGE 3: STUDENT MANAGEMENT -->
+        <section id="page-students" class="page-view hidden">
+          <div class="page-header">
+            <div><h1 class="page-title">Student Management</h1><p class="page-subtitle">Search, filter, view, edit, or delete registered students.</p></div>
+            <button type="button" class="btn btn-primary btn-sm" data-route="register"><i data-lucide="user-plus"></i> Add New Student</button>
+          </div>
+          <div class="card" style="margin-bottom:18px;"><div class="card-body"><div class="filter-bar">
+            <div class="filter-field" style="flex:2;"><label for="stu-search">Search Name, Roll, or Admission No.</label><input class="form-control" id="stu-search" type="search" placeholder="Search students..." /></div>
+            <div class="filter-field"><label for="stu-filter-class">Class</label><select class="form-control" id="stu-filter-class"><option value="All">All Classes</option></select></div>
+            <div class="filter-field"><label for="stu-filter-section">Section</label><select class="form-control" id="stu-filter-section"><option value="All">All Sections</option></select></div>
+            <button type="button" class="btn btn-secondary btn-sm" id="stu-clear-filters">Clear Filters</button>
+          </div></div></div>
+          <div class="card"><div id="students-table-wrap" class="table-wrap"></div><div id="students-pagination" class="pagination-bar"></div></div>
+        </section>
+
+        <!-- PAGE 4: AI FACE RECOGNITION ATTENDANCE -->
+        <section id="page-ai-attendance" class="page-view hidden">
+          <div class="page-header">
+            <div><h1 class="page-title">AI Face Recognition Attendance</h1><p class="page-subtitle">Real-time OpenCV Haar Cascade &amp; LBPH face verification.</p></div>
+            <div style="display:flex;align-items:center;gap:10px;">
+              <label for="ai-session-select" style="font-size:0.84rem;font-weight:600;">Session:</label>
+              <select class="form-control" id="ai-session-select" style="width:auto;padding:7px 12px;">
+                <option value="Morning">Morning</option><option value="Afternoon">Afternoon</option><option value="Lab">Lab</option><option value="Extra Class">Extra Class</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="alert alert-info" style="margin-bottom:18px;">
+            <i data-lucide="shield-alert" style="width:18px;flex-shrink:0;margin-top:2px;"></i>
+            <div><strong>Verification Policy:</strong> Unknown faces are rejected and never marked. Low-confidence matches trigger <em>Unable to Verify</em> so the teacher can manually review. LBPH is not spoof-proof and depends on clear front lighting.</div>
+          </div>
+
+          <div class="split-grid">
+            <div class="card">
+              <div class="card-header">
+                <div><div class="card-title">Live Camera Feed</div><div class="card-subtitle">Captures frame and verifies via Flask OpenCV LBPH</div></div>
+                <span class="badge badge-neutral" id="ai-cam-status">Camera Stopped</span>
+              </div>
+              <div class="card-body">
+                <div class="camera-stage">
+                  <video id="ai-video" class="hidden" autoplay playsinline muted></video>
+                  <div class="camera-overlay-guide hidden" id="ai-guide"></div>
+                  <div class="camera-placeholder" id="ai-cam-placeholder">
+                    <i data-lucide="scan-face" style="width:44px;height:44px;margin-bottom:10px;color:#818CF8;"></i>
+                    <div style="font-weight:600;color:#F9FAFB;">Camera Stream Inactive</div>
+                    <div style="font-size:0.8rem;margin-top:4px;">Click "Start Camera" or upload a test photo frame.</div>
+                  </div>
+                </div>
+                <canvas id="ai-canvas" class="hidden"></canvas>
+                <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;">
+                  <button type="button" class="btn btn-primary" id="ai-start-cam-btn"><i data-lucide="video"></i> Start Camera</button>
+                  <button type="button" class="btn btn-danger" id="ai-stop-cam-btn" disabled><i data-lucide="video-off"></i> Stop Camera</button>
+                  <button type="button" class="btn btn-success" id="ai-verify-btn" style="flex:1;"><i data-lucide="scan"></i> Capture and Verify</button>
+                  <label class="btn btn-secondary" title="Upload an image file to test LBPH recognition">
+                    <i data-lucide="upload"></i> Verify Photo
+                    <input type="file" id="ai-upload-verify" accept="image/jpeg,image/png" class="hidden" />
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header"><div><div class="card-title">Verification Result</div><div class="card-subtitle">OpenCV LBPH status &amp; SQL attendance log</div></div></div>
+              <div class="card-body">
+                <div class="rec-banner" id="ai-result-banner">
+                  <i data-lucide="clock" style="width:20px;"></i>
+                  <div><div style="font-weight:700;" id="ai-rec-title">Waiting for Capture</div><div style="font-size:0.8rem;" id="ai-rec-subtitle">Start camera and click Capture and Verify.</div></div>
+                </div>
+                <div class="student-id-card">
+                  <div class="student-id-photo" id="ai-stu-photo-box"><i data-lucide="user" style="width:32px;height:32px;"></i></div>
+                  <div style="flex:1;min-width:0;">
+                    <div style="font-weight:800;font-size:1.05rem;" id="ai-stu-name">&mdash;</div>
+                    <div style="font-size:0.84rem;color:var(--text-secondary);margin-top:4px;">Roll No: <strong id="ai-stu-roll" style="color:var(--text-main);">&mdash;</strong></div>
+                    <div style="font-size:0.84rem;color:var(--text-secondary);">Class: <strong id="ai-stu-class" style="color:var(--text-main);">&mdash;</strong> &bull; Section: <strong id="ai-stu-section" style="color:var(--text-main);">&mdash;</strong></div>
+                    <div style="margin-top:8px;" id="ai-att-status-wrap"><span class="badge badge-neutral">Status: Pending</span></div>
+                  </div>
+                </div>
+                <div style="padding:16px;border-radius:var(--radius-md);background:var(--bg-app);border:1px solid var(--border);">
+                  <div style="font-size:0.85rem;font-weight:700;margin-bottom:4px;display:flex;align-items:center;gap:6px;"><i data-lucide="user-check" style="width:16px;color:var(--warning);"></i> Manual Teacher Verification</div>
+                  <p style="font-size:0.78rem;color:var(--text-secondary);margin-bottom:10px;">Confirm identity manually when LBPH confidence is uncertain.</p>
+                  <div class="form-group" style="margin-bottom:10px;"><select class="form-control" id="ai-manual-select"></select></div>
+                  <button type="button" class="btn btn-warning btn-sm" id="ai-manual-verify-btn" style="width:100%;">Manually Verify &amp; Mark Present</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- PAGE 5: ATTENDANCE RECORDS -->
+        <section id="page-records" class="page-view hidden">
+          <div class="page-header">
+            <div><h1 class="page-title">Attendance Records</h1><p class="page-subtitle">Filter attendance logs, inspect session details, or apply manual corrections.</p></div>
+            <button type="button" class="btn btn-primary btn-sm" id="rec-open-manual-btn"><i data-lucide="plus"></i> Manual Attendance Entry</button>
+          </div>
+          <div class="card" style="margin-bottom:18px;"><div class="card-body"><div class="filter-bar">
+            <div class="filter-field"><label for="rec-filter-date">Date</label><input class="form-control" id="rec-filter-date" type="date" /></div>
+            <div class="filter-field"><label for="rec-filter-class">Class</label><select class="form-control" id="rec-filter-class"><option value="All">All Classes</option></select></div>
+            <div class="filter-field"><label for="rec-filter-section">Section</label><select class="form-control" id="rec-filter-section"><option value="All">All Sections</option></select></div>
+            <div class="filter-field"><label for="rec-filter-status">Status</label><select class="form-control" id="rec-filter-status"><option value="All">All Statuses</option><option value="Present">Present</option><option value="Absent">Absent</option><option value="Manually Verified">Manually Verified</option></select></div>
+            <div class="filter-field" style="flex:1.4;"><label for="rec-filter-search">Student / Roll</label><input class="form-control" id="rec-filter-search" type="search" placeholder="Name or roll..." /></div>
+            <button type="button" class="btn btn-secondary btn-sm" id="rec-clear-filters">Clear</button>
+          </div></div></div>
+          <div class="card"><div id="records-table-wrap" class="table-wrap"></div></div>
+        </section>
+
+        <!-- PAGE 6: REPORTS & ANALYTICS -->
+        <section id="page-reports" class="page-view hidden">
+          <div class="page-header">
+            <div>
+              <h1 class="page-title">Reports &amp; Analytics</h1>
+              <p class="page-subtitle">Formula: <strong>(Total Present Days / Total Applicable Attendance Days) &times; 100</strong></p>
+            </div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-secondary btn-sm" id="rep-export-csv-btn"><i data-lucide="file-text"></i> Export CSV</button>
+              <button type="button" class="btn btn-success btn-sm" id="rep-export-excel-btn"><i data-lucide="file-spreadsheet"></i> Export Excel (.xlsx)</button>
+            </div>
+          </div>
+
+          <div class="tabs-bar" id="report-tabs">
+            <button type="button" class="tab-pill active" data-report="daily">Daily Report</button>
+            <button type="button" class="tab-pill" data-report="weekly">Weekly Overview</button>
+            <button type="button" class="tab-pill" data-report="monthly">Monthly Report</button>
+            <button type="button" class="tab-pill" data-report="student">Student-Wise</button>
+            <button type="button" class="tab-pill" data-report="class">Class-Wise</button>
+            <button type="button" class="tab-pill" data-report="present">Present Students</button>
+            <button type="button" class="tab-pill" data-report="absent">Absent Students</button>
+          </div>
+
+          <div class="card" style="margin-bottom:18px;"><div class="card-body"><div class="filter-bar">
+            <div class="filter-field"><label for="rep-start-date">From Date</label><input class="form-control" id="rep-start-date" type="date" /></div>
+            <div class="filter-field"><label for="rep-end-date">To Date</label><input class="form-control" id="rep-end-date" type="date" /></div>
+            <div class="filter-field"><label for="rep-class">Class</label><select class="form-control" id="rep-class"><option value="All">All Classes</option></select></div>
+            <div class="filter-field"><label for="rep-section">Section</label><select class="form-control" id="rep-section"><option value="All">All Sections</option></select></div>
+            <button type="button" class="btn btn-primary btn-sm" id="rep-apply-btn">Generate Report</button>
+          </div></div></div>
+
+          <div class="dashboard-grid" style="grid-template-columns:1fr 1fr;">
+            <div class="card"><div class="card-header"><div class="card-title">Report Attendance Breakdown</div></div><div class="card-body"><div class="chart-box" style="height:220px;"><canvas id="rep-chart-1"></canvas></div></div></div>
+            <div class="card"><div class="card-header"><div class="card-title">Verification Method Split</div></div><div class="card-body"><div class="chart-box" style="height:220px;"><canvas id="rep-chart-2"></canvas></div></div></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><div><div class="card-title" id="rep-table-title">Daily Attendance Report</div><div class="card-subtitle" id="rep-table-summary">0 record(s)</div></div></div>
+            <div id="reports-table-wrap" class="table-wrap"></div>
+          </div>
+        </section>
+
+        <!-- PAGE 7: SETTINGS -->
+        <section id="page-settings" class="page-view hidden">
+          <div class="page-header">
+            <div><h1 class="page-title">Settings</h1><p class="page-subtitle">Configure OpenCV LBPH thresholds, default session, and add authorized teachers.</p></div>
+          </div>
+          <div class="split-grid">
+            <div class="card">
+              <div class="card-header"><div><div class="card-title">AI Recognition &amp; Session Settings</div><div class="card-subtitle">Lower LBPH distance means a stricter face match.</div></div></div>
+              <div class="card-body">
+                <form id="settings-api-form">
+                  <div class="form-group">
+                    <label class="form-label" for="set-session">Default Session</label>
+                    <select class="form-control" id="set-session">
+                      <option value="Morning">Morning</option><option value="Afternoon">Afternoon</option><option value="Lab">Lab</option><option value="Extra Class">Extra Class</option>
+                    </select>
+                  </div>
+                  <div class="form-grid-2">
+                    <div class="form-group"><label class="form-label" for="set-threshold">Confident Match Threshold</label><input class="form-control" id="set-threshold" type="number" min="30" max="100" value="65" /></div>
+                    <div class="form-group"><label class="form-label" for="set-uncertain">Uncertain Upper Limit</label><input class="form-control" id="set-uncertain" type="number" min="45" max="130" value="85" /></div>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="set-signup-code">Optional School Signup Code <span id="set-code-status" style="font-weight:500;color:var(--text-secondary);"></span></label>
+                    <input class="form-control" id="set-signup-code" type="password" placeholder="Leave blank to keep open teacher signup" />
+                  </div>
+                  <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                    <button type="submit" class="btn btn-primary btn-sm">Save Settings</button>
+                    <button type="button" class="btn btn-secondary btn-sm" id="set-clear-code-btn">Remove Signup Code</button>
+                    <button type="button" class="btn btn-secondary btn-sm" id="set-retrain-btn">Retrain LBPH Model</button>
+                  </div>
+                </form>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header"><div><div class="card-title">Add Another Teacher Account</div><div class="card-subtitle">Only signed-in teachers can authorize new teacher accounts.</div></div></div>
+              <div class="card-body">
+                <form id="add-teacher-form" novalidate>
+                  <div class="form-group"><label class="form-label" for="add-t-name">Full Name *</label><input class="form-control" id="add-t-name" type="text" placeholder="e.g. Rajesh Kumar" /></div>
+                  <div class="form-group"><label class="form-label" for="add-t-user">Username *</label><input class="form-control" id="add-t-user" type="text" placeholder="e.g. rajesh_k" /></div>
+                  <div class="form-group"><label class="form-label" for="add-t-pw">Password (min 6 chars) *</label><input class="form-control" id="add-t-pw" type="password" /></div>
+                  <button type="submit" class="btn btn-primary btn-sm">Create Teacher Account</button>
+                </form>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- PAGE 8: TEACHER PROFILE -->
+        <section id="page-profile" class="page-view hidden">
+          <div class="page-header"><div><h1 class="page-title">Teacher Profile</h1><p class="page-subtitle">Manage your teacher account details and password.</p></div></div>
+          <div class="split-grid">
+            <div class="card">
+              <div class="card-header"><div class="card-title">Account Information</div></div>
+              <div class="card-body">
+                <div style="display:flex;align-items:center;gap:16px;margin-bottom:20px;">
+                  <span class="avatar" id="prof-avatar" style="width:64px;height:64px;font-size:1.35rem;background:var(--primary);color:#fff;">T</span>
+                  <div><h3 id="prof-display-name">Teacher Name</h3><div style="font-size:0.84rem;color:var(--text-secondary);">Username: <strong id="prof-username">teacher</strong></div><div style="font-size:0.78rem;color:var(--text-muted);" id="prof-created">Created: Today</div></div>
+                </div>
+                <form id="profile-name-form">
+                  <div class="form-group"><label class="form-label" for="prof-name-input">Update Display Name</label><input class="form-control" id="prof-name-input" type="text" required /></div>
+                  <button type="submit" class="btn btn-primary btn-sm">Save Display Name</button>
+                </form>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-header"><div class="card-title">Change Password</div></div>
+              <div class="card-body">
+                <form id="profile-password-form" novalidate>
+                  <div class="form-group"><label class="form-label" for="prof-old-pw">Current Password</label><input class="form-control" id="prof-old-pw" type="password" /></div>
+                  <div class="form-group"><label class="form-label" for="prof-new-pw">New Password (min 6 chars)</label><input class="form-control" id="prof-new-pw" type="password" /></div>
+                  <div class="form-group"><label class="form-label" for="prof-confirm-pw">Confirm New Password</label><input class="form-control" id="prof-confirm-pw" type="password" /></div>
+                  <button type="submit" class="btn btn-warning btn-sm">Update Password</button>
+                </form>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       APPLICATION JAVASCRIPT (Real Flask API Client — No Demo Bypass)
+       ======================================================================= -->
+  <script>
+    (function () {
+      "use strict";
+
+      const todayISO = () => new Date().toISOString().slice(0, 10);
+
+      const state = {
+        view: "landing",
+        route: "dashboard",
+        hasTeachers: false,
+        requiresSignupCode: false,
+        teacher: null,
+        csrfToken: "",
+        students: [],
+        classes: [],
+        sections: [],
+        attendance: [],
+        notifications: [],
+        settings: { default_session: "Morning", confidence_threshold: 65, uncertain_threshold: 85 },
+        regPhotos: [],
+        studentPage: 1,
+        studentPageSize: 8,
+        activeReport: "daily",
+        photoCacheBust: Date.now(),
+        charts: { dashTrend: null, dashClass: null, rep1: null, rep2: null },
+        streams: { reg: null, ai: null },
+      };
+
+      /* =====================================================================
+         1. REAL FLASK API CLIENT (Session Cookies + X-CSRF-Token)
+         ===================================================================== */
+      const ApiClient = {
+        async request(endpoint, options = {}) {
+          const method = (options.method || "GET").toUpperCase();
+          const headers = { ...(options.headers || {}) };
+          if (method !== "GET" && method !== "HEAD") {
+            headers["Content-Type"] = "application/json";
+            if (state.csrfToken) headers["X-CSRF-Token"] = state.csrfToken;
+          }
+          const resp = await fetch(endpoint, { credentials: "same-origin", ...options, method, headers });
+          const data = await resp.json().catch(() => ({}));
+          if (resp.status === 401 && state.teacher) {
+            state.teacher = null;
+            stopAllCameras();
+            switchTopView("auth");
+            syncAuthModeUI();
+            showToast("Session Expired", "Please sign in with your teacher account.", "warning");
+            throw new Error(data.error || "Session expired.");
+          }
+          if (!resp.ok) {
+            throw new Error(data.error || `Request failed (${resp.status})`);
+          }
+          if (data.csrf_token) state.csrfToken = data.csrf_token;
+          return data;
+        },
+
+        authStatus: () => ApiClient.request("/api/auth/status"),
+        registerTeacher: (payload) => ApiClient.request("/api/auth/register", { method: "POST", body: JSON.stringify(payload) }),
+        login: (payload) => ApiClient.request("/api/auth/login", { method: "POST", body: JSON.stringify(payload) }),
+        logout: () => ApiClient.request("/api/auth/logout", { method: "POST" }),
+        createColleague: (payload) => ApiClient.request("/api/auth/teachers", { method: "POST", body: JSON.stringify(payload) }),
+        updateProfile: (payload) => ApiClient.request("/api/auth/profile", { method: "PUT", body: JSON.stringify(payload) }),
+        updatePassword: (payload) => ApiClient.request("/api/auth/password", { method: "PUT", body: JSON.stringify(payload) }),
+
+        getDashboard: () => ApiClient.request("/api/dashboard"),
+        getStudents: (params = {}) => ApiClient.request(`/api/students?${new URLSearchParams(params).toString()}`),
+        registerStudent: (payload) => ApiClient.request("/api/students", { method: "POST", body: JSON.stringify(payload) }),
+        updateStudent: (id, payload) => ApiClient.request(`/api/students/${id}`, { method: "PUT", body: JSON.stringify(payload) }),
+        deleteStudent: (id) => ApiClient.request(`/api/students/${id}`, { method: "DELETE" }),
+
+        verifyFace: (payload) => ApiClient.request("/api/attendance/verify-face", { method: "POST", body: JSON.stringify(payload) }),
+        markManual: (payload) => ApiClient.request("/api/attendance/manual", { method: "POST", body: JSON.stringify(payload) }),
+        getAttendance: (params = {}) => ApiClient.request(`/api/attendance?${new URLSearchParams(params).toString()}`),
+
+        getReports: (params = {}) => ApiClient.request(`/api/reports?${new URLSearchParams(params).toString()}`),
+        getSettings: () => ApiClient.request("/api/settings"),
+        saveSettings: (payload) => ApiClient.request("/api/settings", { method: "PUT", body: JSON.stringify(payload) }),
+        retrainModel: () => ApiClient.request("/api/settings/retrain", { method: "POST" }),
+      };
+
+      /* =====================================================================
+         2. HELPERS, TOASTS & MODALS
+         ===================================================================== */
+      function esc(str) {
+        return String(str ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+      }
+      function initials(name) {
+        return (name || "T").trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() || "").join("");
+      }
+      function refreshIcons() {
+        if (window.lucide && typeof window.lucide.createIcons === "function") window.lucide.createIcons();
+      }
+      function showToast(title, message, variant = "info") {
+        const container = document.getElementById("toast-container");
+        const toast = document.createElement("div");
+        toast.className = `toast toast-${variant}`;
+        toast.innerHTML = `<div style="flex:1;min-width:0;"><div class="toast-title">${esc(title)}</div><div class="toast-msg">${esc(message)}</div></div><button type="button" style="border:none;background:none;color:var(--text-muted);cursor:pointer;font-size:16px;" aria-label="Dismiss">&times;</button>`;
+        toast.querySelector("button").addEventListener("click", () => toast.remove());
+        container.appendChild(toast);
+        setTimeout(() => { if (toast.parentNode) toast.remove(); }, 4200);
+      }
+      function addNotification(text) {
+        const t = new Date().toTimeString().slice(0, 5);
+        state.notifications.unshift({ time: t, text });
+        state.notifications = state.notifications.slice(0, 10);
+        renderNotifications();
+      }
+      function renderNotifications() {
+        const list = document.getElementById("notif-list");
+        const dot = document.getElementById("notif-dot");
+        if (!state.notifications.length) {
+          dot.classList.add("hidden");
+          list.innerHTML = `<div style="padding:16px;font-size:0.82rem;color:var(--text-secondary);text-align:center;">No recent alerts.</div>`;
+          return;
+        }
+        dot.classList.remove("hidden");
+        list.innerHTML = state.notifications.map((n) => `<div style="padding:10px 14px;border-bottom:1px solid var(--border);font-size:0.8rem;"><div style="color:var(--text-main);">${esc(n.text)}</div><div style="font-size:0.72rem;color:var(--text-muted);margin-top:2px;">${esc(n.time)}</div></div>`).join("");
+      }
+
+      const Modal = {
+        open({ title, bodyHtml, footerHtml }) {
+          document.getElementById("modal-title").textContent = title;
+          document.getElementById("modal-body").innerHTML = bodyHtml;
+          document.getElementById("modal-footer").innerHTML = footerHtml || "";
+          document.getElementById("modal-root").classList.remove("hidden");
+          refreshIcons();
+        },
+        close() {
+          document.getElementById("modal-root").classList.add("hidden");
+          document.getElementById("modal-body").innerHTML = "";
+          document.getElementById("modal-footer").innerHTML = "";
+        },
+      };
+      document.getElementById("modal-close-btn").addEventListener("click", Modal.close);
+      document.getElementById("modal-root").addEventListener("click", (e) => { if (e.target.id === "modal-root") Modal.close(); });
+
+      /* =====================================================================
+         3. VIEW & NAVIGATION + CAMERA LIFECYCLE
+         ===================================================================== */
+      function stopStream(key) {
+        const stream = state.streams[key];
+        if (stream) {
+          stream.getTracks().forEach((t) => t.stop());
+          state.streams[key] = null;
+        }
+      }
+      function stopAllCameras() {
+        stopStream("reg");
+        stopStream("ai");
+        updateRegCameraUI(false);
+        updateAiCameraUI(false);
+      }
+
+      function switchTopView(viewName) {
+        stopAllCameras();
+        state.view = viewName;
+        document.getElementById("view-landing").classList.toggle("hidden", viewName !== "landing");
+        document.getElementById("view-auth").classList.toggle("hidden", viewName !== "auth");
+        document.getElementById("app-shell").classList.toggle("hidden", viewName !== "app");
+        refreshIcons();
+      }
+
+      function openAuthTab(tab) {
+        const isLogin = tab === "login";
+        document.getElementById("tab-login-btn").classList.toggle("active", isLogin);
+        document.getElementById("tab-setup-btn").classList.toggle("active", !isLogin);
+        document.getElementById("login-form").classList.toggle("hidden", !isLogin);
+        document.getElementById("setup-form").classList.toggle("hidden", isLogin);
+        document.getElementById("login-global-error").classList.add("hidden");
+        document.getElementById("setup-global-error").classList.add("hidden");
+      }
+
+      function syncAuthModeUI() {
+        document.getElementById("setup-code-group").classList.toggle("hidden", !state.requiresSignupCode);
+        if (!state.hasTeachers) {
+          openAuthTab("register");
+        } else {
+          openAuthTab("login");
+        }
+        document.getElementById("landing-login-btn").textContent = "Teacher Login";
+        document.getElementById("hero-login-label").textContent = "Teacher Login";
+      }
+
+      async function navigateRoute(route) {
+        if (!state.teacher) {
+          switchTopView("auth");
+          syncAuthModeUI();
+          return;
+        }
+        stopAllCameras();
+        state.route = route;
+        document.querySelectorAll(".page-view").forEach((el) => el.classList.add("hidden"));
+        const target = document.getElementById(`page-${route}`);
+        if (target) target.classList.remove("hidden");
+
+        document.querySelectorAll(".sidebar-nav .nav-item").forEach((btn) => {
+          btn.classList.toggle("active", btn.dataset.route === route);
+        });
+        document.getElementById("sidebar").classList.remove("open");
+        document.getElementById("sidebar-overlay").classList.remove("open");
+        document.getElementById("profile-dropdown").classList.add("hidden");
+        document.getElementById("notif-dropdown").classList.add("hidden");
+
+        if (route === "dashboard") await renderDashboard();
+        if (route === "students") await renderStudentsTable();
+        if (route === "ai-attendance") await renderAiPageOptions();
+        if (route === "records") await renderRecordsTable();
+        if (route === "reports") await renderReports();
+        if (route === "profile") renderProfilePage();
+        if (route === "settings") await syncSettingsUI();
+        refreshIcons();
+      }
+
+      function setAuthenticatedTeacher(teacher) {
+        state.teacher = teacher;
+        const init = initials(teacher.teacher_name);
+        document.getElementById("sidebar-avatar").textContent = init;
+        document.getElementById("topbar-avatar").textContent = init;
+        document.getElementById("prof-avatar").textContent = init;
+        document.getElementById("sidebar-teacher-name").textContent = teacher.teacher_name;
+        document.getElementById("topbar-teacher-name").textContent = teacher.teacher_name;
+        document.getElementById("dash-welcome").textContent = `Welcome back, ${teacher.teacher_name}`;
+        document.getElementById("topbar-date-text").textContent = new Date().toLocaleDateString(undefined, {
+          weekday: "short", month: "short", day: "numeric", year: "numeric",
+        });
+        switchTopView("app");
+        navigateRoute("dashboard");
+      }
+
+      /* =====================================================================
+         4. AUTHENTICATION HANDLERS
+         ===================================================================== */
+      function openAuthScreen(preferredTab = null) {
+        if (state.teacher) {
+          switchTopView("app");
+          navigateRoute("dashboard");
+          return;
+        }
+        syncAuthModeUI();
+        if (preferredTab) openAuthTab(preferredTab);
+        switchTopView("auth");
+      }
+      document.getElementById("landing-login-btn").addEventListener("click", () => openAuthScreen("login"));
+      document.getElementById("landing-register-btn").addEventListener("click", () => openAuthScreen("register"));
+      document.getElementById("hero-login-btn").addEventListener("click", () => openAuthScreen());
+      document.getElementById("arch-login-btn").addEventListener("click", () => openAuthScreen());
+      document.getElementById("auth-back-landing").addEventListener("click", () => switchTopView("landing"));
+      document.getElementById("tab-login-btn").addEventListener("click", () => openAuthTab("login"));
+      document.getElementById("tab-setup-btn").addEventListener("click", () => openAuthTab("register"));
+
+      document.querySelectorAll("[data-toggle-pw]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const input = document.getElementById(btn.dataset.togglePw);
+          input.type = input.type === "password" ? "text" : "password";
+        });
+      });
+
+      document.getElementById("setup-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const name = document.getElementById("setup-name").value.trim();
+        const username = document.getElementById("setup-username").value.trim();
+        const password = document.getElementById("setup-password").value;
+        const confirm = document.getElementById("setup-confirm").value;
+        const signupCode = document.getElementById("setup-code").value.trim();
+
+        let ok = true;
+        const setErr = (id, msg) => { document.getElementById(id).textContent = msg; if (msg) ok = false; };
+        setErr("err-setup-name", name.length >= 2 ? "" : "Enter teacher full name (min 2 chars).");
+        setErr("err-setup-username", /^[A-Za-z0-9_.-]{3,50}$/.test(username) ? "" : "3-50 chars (letters, numbers, _, -, .).");
+        setErr("err-setup-password", password.length >= 6 ? "" : "Password must be at least 6 characters.");
+        setErr("err-setup-confirm", password === confirm ? "" : "Passwords do not match.");
+        setErr("err-setup-code", !state.requiresSignupCode || signupCode ? "" : "School Teacher Code is required.");
+        if (!ok) return;
+
+        const errBox = document.getElementById("setup-global-error");
+        errBox.classList.add("hidden");
+        try {
+          const res = await ApiClient.registerTeacher({
+            teacher_name: name, username, password, signup_code: signupCode,
+          });
+          state.hasTeachers = true;
+          syncAuthModeUI();
+          e.target.reset();
+          addNotification(`Teacher account '${username}' created.`);
+          showToast("Account Created", `Welcome, ${res.teacher.teacher_name}!`, "success");
+          setAuthenticatedTeacher(res.teacher);
+        } catch (err) {
+          errBox.textContent = err.message;
+          errBox.classList.remove("hidden");
+        }
+      });
+
+      document.getElementById("login-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const username = document.getElementById("login-username").value.trim();
+        const password = document.getElementById("login-password").value;
+        document.getElementById("err-login-username").textContent = username ? "" : "Username is required.";
+        document.getElementById("err-login-password").textContent = password ? "" : "Password is required.";
+        if (!username || !password) return;
+
+        const errBox = document.getElementById("login-global-error");
+        errBox.classList.add("hidden");
+        try {
+          const res = await ApiClient.login({ username, password });
+          e.target.reset();
+          showToast("Signed In", `Welcome back, ${res.teacher.teacher_name}.`, "success");
+          setAuthenticatedTeacher(res.teacher);
+        } catch (err) {
+          errBox.textContent = err.message;
+          errBox.classList.remove("hidden");
+        }
+      });
+
+      function handleLogout() {
+        Modal.open({
+          title: "Confirm Logout",
+          bodyHtml: `<p style="font-size:0.9rem;color:var(--text-secondary);">Sign out of Smart Attendance Pro? Unauthenticated users cannot access student records.</p>`,
+          footerHtml: `<button type="button" class="btn btn-secondary btn-sm" id="modal-cancel">Cancel</button><button type="button" class="btn btn-danger btn-sm" id="modal-confirm-logout">Logout</button>`,
+        });
+        document.getElementById("modal-cancel").onclick = Modal.close;
+        document.getElementById("modal-confirm-logout").onclick = async () => {
+          Modal.close();
+          try { await ApiClient.logout(); } catch (_) {}
+          stopAllCameras();
+          state.teacher = null;
+          state.students = [];
+          state.attendance = [];
+          syncAuthModeUI();
+          switchTopView("auth");
+          showToast("Logged Out", "Your teacher session has ended.", "info");
+        };
+      }
+      document.getElementById("sidebar-logout-btn").addEventListener("click", handleLogout);
+      document.getElementById("topbar-logout-btn").addEventListener("click", handleLogout);
+
+      /* =====================================================================
+         5. SHELL CONTROLS
+         ===================================================================== */
+      document.querySelectorAll("[data-route]").forEach((el) => {
+        el.addEventListener("click", () => navigateRoute(el.dataset.route));
+      });
+      document.getElementById("sidebar-profile-btn").addEventListener("click", () => navigateRoute("profile"));
+      document.getElementById("mobile-menu-btn").addEventListener("click", () => {
+        document.getElementById("sidebar").classList.add("open");
+        document.getElementById("sidebar-overlay").classList.add("open");
+      });
+      document.getElementById("sidebar-overlay").addEventListener("click", () => {
+        document.getElementById("sidebar").classList.remove("open");
+        document.getElementById("sidebar-overlay").classList.remove("open");
+      });
+      document.getElementById("notif-btn").addEventListener("click", (e) => {
+        e.stopPropagation();
+        document.getElementById("profile-dropdown").classList.add("hidden");
+        document.getElementById("notif-dropdown").classList.toggle("hidden");
+      });
+      document.getElementById("topbar-profile-btn").addEventListener("click", (e) => {
+        e.stopPropagation();
+        document.getElementById("notif-dropdown").classList.add("hidden");
+        document.getElementById("profile-dropdown").classList.toggle("hidden");
+      });
+      document.addEventListener("click", () => {
+        document.getElementById("notif-dropdown").classList.add("hidden");
+        document.getElementById("profile-dropdown").classList.add("hidden");
+      });
+      document.getElementById("global-search-input").addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          document.getElementById("stu-search").value = e.target.value.trim();
+          navigateRoute("students");
+        }
+      });
+
+      /* =====================================================================
+         6. DASHBOARD (Real SQL Metrics)
+         ===================================================================== */
+      async function renderDashboard() {
+        const skel = document.getElementById("dash-skeleton");
+        const grid = document.getElementById("dash-stats-grid");
+        skel.classList.remove("hidden");
+        grid.classList.add("hidden");
+        try {
+          const data = await ApiClient.getDashboard();
+          skel.classList.add("hidden");
+          grid.classList.remove("hidden");
+
+          document.getElementById("stat-total-students").textContent = data.stats.total_students;
+          document.getElementById("stat-present-today").textContent = data.stats.present_today;
+          document.getElementById("stat-absent-today").textContent = data.stats.absent_today;
+          document.getElementById("stat-attendance-pct").textContent = `${Number(data.stats.attendance_percentage).toFixed(1)}%`;
+
+          if (typeof window.Chart !== "undefined") {
+            if (state.charts.dashTrend) state.charts.dashTrend.destroy();
+            state.charts.dashTrend = new Chart(document.getElementById("dash-trend-chart"), {
+              type: "bar",
+              data: {
+                labels: data.trends.map((t) => t.attendance_date),
+                datasets: [
+                  { label: "Present", data: data.trends.map((t) => t.present_count), backgroundColor: "#4F46E5", borderRadius: 6 },
+                  { label: "Absent", data: data.trends.map((t) => t.absent_count), backgroundColor: "#E5E7EB", borderRadius: 6 },
+                ],
+              },
+              options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom" } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } },
+            });
+
+            if (state.charts.dashClass) state.charts.dashClass.destroy();
+            const clsLabels = data.class_summary.length ? data.class_summary.map((c) => `${c.class_name} ${c.section}`) : ["No Classes Yet"];
+            const clsRates = data.class_summary.length ? data.class_summary.map((c) => c.rate) : [0];
+            state.charts.dashClass = new Chart(document.getElementById("dash-class-chart"), {
+              type: "bar",
+              data: { labels: clsLabels, datasets: [{ label: "Attendance %", data: clsRates, backgroundColor: "#6366F1", borderRadius: 6 }] },
+              options: { indexAxis: "y", responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { min: 0, max: 100 } } },
+            });
+          }
+
+          const wrap = document.getElementById("dash-recent-wrap");
+          if (!data.recent_activity.length) {
+            wrap.innerHTML = `<div class="empty-state"><div class="empty-state-icon"><i data-lucide="clipboard-check"></i></div><h4>No Attendance Activity Yet</h4><p>Register students and mark attendance via AI Camera or Manual Entry to see activity here.</p></div>`;
+          } else {
+            wrap.innerHTML = `
+              <table class="data-table">
+                <thead><tr><th>Student</th><th>Roll No.</th><th>Class</th><th>Time</th><th>Status</th><th>Method</th></tr></thead>
+                <tbody>
+                  ${data.recent_activity.map((r) => {
+                    const b = r.status === "Present" ? "badge-success" : r.status === "Manually Verified" ? "badge-warning" : "badge-danger";
+                    return `<tr><td><strong>${esc(r.student_name)}</strong></td><td>${esc(r.roll_number)}</td><td>${esc(r.class_name)} ${esc(r.section)}</td><td>${esc(r.attendance_time)}</td><td><span class="badge ${b}">${esc(r.status)}</span></td><td><span class="badge badge-neutral">${esc(r.attendance_method)}</span></td></tr>`;
+                  }).join("")}
+                </tbody>
+              </table>`;
+          }
+          refreshIcons();
+        } catch (err) {
+          skel.classList.add("hidden");
+          grid.classList.remove("hidden");
+          showToast("Dashboard Error", err.message, "danger");
+        }
+      }
+
+      /* =====================================================================
+         7. STUDENT REGISTRATION (Real OpenCV Face Validation)
+         ===================================================================== */
+      function updateRegCameraUI(running) {
+        document.getElementById("reg-video").classList.toggle("hidden", !running);
+        document.getElementById("reg-guide").classList.toggle("hidden", !running);
+        document.getElementById("reg-cam-placeholder").classList.toggle("hidden", running);
+        document.getElementById("reg-capture-btn").disabled = !running;
+        document.getElementById("reg-stop-cam-btn").disabled = !running;
+        const badge = document.getElementById("reg-cam-status");
+        badge.className = running ? "badge badge-success" : "badge badge-neutral";
+        badge.textContent = running ? "Camera Active" : "Camera Idle";
+      }
+
+      function renderRegPhotoGallery() {
+        const gal = document.getElementById("reg-photo-gallery");
+        document.getElementById("reg-photo-count").textContent = state.regPhotos.length;
+        document.getElementById("reg-retake-btn").disabled = state.regPhotos.length === 0;
+        gal.innerHTML = state.regPhotos.map((src, idx) => `
+          <div class="photo-thumb-item">
+            <img src="${src}" alt="Enrollment photo ${idx + 1}" />
+            <button type="button" class="photo-remove-btn" data-remove-photo="${idx}" title="Remove">&times;</button>
+          </div>`).join("");
+        gal.querySelectorAll("[data-remove-photo]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            state.regPhotos.splice(Number(btn.dataset.removePhoto), 1);
+            renderRegPhotoGallery();
+          });
+        });
+      }
+
+      document.getElementById("reg-start-cam-btn").addEventListener("click", async () => {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          showToast("Camera Unavailable", "Camera access requires localhost or HTTPS. You can use Upload Photo.", "warning");
+          return;
+        }
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 640 } } });
+          state.streams.reg = stream;
+          const video = document.getElementById("reg-video");
+          video.srcObject = stream;
+          await video.play();
+          updateRegCameraUI(true);
+        } catch (err) {
+          showToast("Camera Permission Error", err.message || "Could not access webcam.", "danger");
+        }
+      });
+      document.getElementById("reg-stop-cam-btn").addEventListener("click", () => { stopStream("reg"); updateRegCameraUI(false); });
+      document.getElementById("reg-capture-btn").addEventListener("click", () => {
+        if (state.regPhotos.length >= 5) {
+          showToast("Limit Reached", "Maximum 5 enrollment photos per student.", "warning");
+          return;
+        }
+        const video = document.getElementById("reg-video");
+        const canvas = document.getElementById("reg-canvas");
+        canvas.width = video.videoWidth || 640;
+        canvas.height = video.videoHeight || 480;
+        canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
+        state.regPhotos.push(canvas.toDataURL("image/jpeg", 0.92));
+        renderRegPhotoGallery();
+        showToast("Photo Captured", "Staged for OpenCV face verification.", "success");
+      });
+      document.getElementById("reg-retake-btn").addEventListener("click", () => { state.regPhotos = []; renderRegPhotoGallery(); });
+
+      document.getElementById("reg-upload-input").addEventListener("change", (e) => {
+        Array.from(e.target.files || []).forEach((file) => {
+          if (state.regPhotos.length >= 5) return;
+          if (!["image/jpeg", "image/png"].includes(file.type)) {
+            showToast("Invalid Format", `${file.name} must be JPG or PNG.`, "danger");
+            return;
+          }
+          if (file.size > 5 * 1024 * 1024) {
+            showToast("File Too Large", `${file.name} exceeds 5 MB.`, "danger");
+            return;
+          }
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            if (state.regPhotos.length < 5) {
+              state.regPhotos.push(ev.target.result);
+              renderRegPhotoGallery();
+            }
+          };
+          reader.readAsDataURL(file);
+        });
+        e.target.value = "";
+      });
+
+      document.getElementById("reg-reset-btn").addEventListener("click", () => {
+        document.getElementById("register-student-form").reset();
+        state.regPhotos = [];
+        renderRegPhotoGallery();
+        document.getElementById("reg-success-banner").classList.add("hidden");
+        ["err-reg-name", "err-reg-roll", "err-reg-contact", "err-reg-consent", "err-reg-photos"].forEach((id) => (document.getElementById(id).textContent = ""));
+      });
+
+      document.getElementById("register-student-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const name = document.getElementById("reg-name").value.trim();
+        const roll = document.getElementById("reg-roll").value.trim();
+        const adm = document.getElementById("reg-adm").value.trim();
+        const cls = document.getElementById("reg-class").value;
+        const sec = document.getElementById("reg-section").value;
+        const guardian = document.getElementById("reg-guardian").value.trim();
+        const contact = document.getElementById("reg-contact").value.trim();
+        const consent = document.getElementById("reg-consent").checked;
+
+        let valid = true;
+        const err = (id, msg) => { document.getElementById(id).textContent = msg; if (msg) valid = false; };
+        err("err-reg-name", name.length >= 2 ? "" : "Full name is required (min 2 chars).");
+        err("err-reg-roll", /^[A-Za-z0-9-]+$/.test(roll) ? "" : "Enter a valid roll number.");
+        err("err-reg-contact", !contact || /^\+?[\d\s-]{7,15}$/.test(contact) ? "" : "Enter a valid 7-15 digit phone number.");
+        err("err-reg-consent", consent ? "" : "Student/guardian consent is required.");
+        err("err-reg-photos", state.regPhotos.length > 0 ? "" : "Capture or upload at least 1 clear face photo.");
+        if (!valid) return;
+
+        const submitBtn = document.getElementById("reg-submit-btn");
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = `<span class="spinner"></span> Validating &amp; Training...`;
+        try {
+          const res = await ApiClient.registerStudent({
+            student_name: name, roll_number: roll, admission_number: adm,
+            class_name: cls, section: sec, guardian_name: guardian,
+            contact_number: contact, consent, photos: state.regPhotos,
+          });
+          state.photoCacheBust = Date.now();
+          addNotification(`Registered ${res.student.student_name} (${cls}-${sec}) and trained LBPH.`);
+          showToast("Student Registered", `${res.student.student_name} saved and trained.`, "success");
+          const banner = document.getElementById("reg-success-banner");
+          banner.innerHTML = `<i data-lucide="check-circle-2"></i><div><strong>Registered!</strong> ${esc(res.student.student_name)} (Roll ${esc(roll)}) saved and OpenCV LBPH updated.</div>`;
+          banner.classList.remove("hidden");
+          e.target.reset();
+          state.regPhotos = [];
+          renderRegPhotoGallery();
+          stopStream("reg");
+          updateRegCameraUI(false);
+          refreshIcons();
+        } catch (errMsg) {
+          showToast("Registration Rejected", errMsg.message, "danger");
+        } finally {
+          submitBtn.disabled = false;
+          submitBtn.innerHTML = `<i data-lucide="save"></i> Register Student &amp; Train LBPH`;
+          refreshIcons();
+        }
+      });
+
+      /* =====================================================================
+         8. STUDENT MANAGEMENT
+         ===================================================================== */
+      function syncClassSectionFilters(classes, sections) {
+        const syncSelect = (id, items, label) => {
+          const el = document.getElementById(id);
+          const cur = el.value;
+          el.innerHTML = `<option value="All">${label}</option>` + items.map((v) => `<option value="${esc(v)}">${esc(v)}</option>`).join("");
+          el.value = items.includes(cur) ? cur : "All";
+        };
+        syncSelect("stu-filter-class", classes, "All Classes");
+        syncSelect("stu-filter-section", sections, "All Sections");
+        syncSelect("rec-filter-class", classes, "All Classes");
+        syncSelect("rec-filter-section", sections, "All Sections");
+        syncSelect("rep-class", classes, "All Classes");
+        syncSelect("rep-section", sections, "All Sections");
+      }
+
+      async function renderStudentsTable() {
+        const search = document.getElementById("stu-search").value.trim();
+        const class_name = document.getElementById("stu-filter-class").value;
+        const section = document.getElementById("stu-filter-section").value;
+
+        try {
+          const res = await ApiClient.getStudents({ search, class_name, section });
+          state.students = res.students;
+          state.classes = res.classes;
+          state.sections = res.sections;
+          syncClassSectionFilters(res.classes, res.sections);
+        } catch (err) {
+          showToast("Load Failed", err.message, "danger");
+          return;
+        }
+
+        const totalPages = Math.max(1, Math.ceil(state.students.length / state.studentPageSize));
+        state.studentPage = Math.min(state.studentPage, totalPages);
+        const start = (state.studentPage - 1) * state.studentPageSize;
+        const pageItems = state.students.slice(start, start + state.studentPageSize);
+
+        const wrap = document.getElementById("students-table-wrap");
+        const pag = document.getElementById("students-pagination");
+
+        if (!state.students.length) {
+          wrap.innerHTML = `<div class="empty-state"><div class="empty-state-icon"><i data-lucide="users"></i></div><h4>No Students Found</h4><p>Register students or clear filters to view the student directory.</p><button type="button" class="btn btn-primary btn-sm" id="empty-add-stu-btn">Register Student</button></div>`;
+          pag.innerHTML = "";
+          document.getElementById("empty-add-stu-btn").onclick = () => navigateRoute("register");
+          refreshIcons();
+          return;
+        }
+
+        wrap.innerHTML = `
+          <table class="data-table">
+            <thead><tr><th>Student</th><th>Roll No.</th><th>Admission No.</th><th>Class</th><th>Section</th><th>Registered</th><th style="text-align:right;">Actions</th></tr></thead>
+            <tbody>
+              ${pageItems.map((s) => `<tr>
+                <td>
+                  <div style="display:flex;align-items:center;gap:10px;">
+                    <img class="avatar" src="${esc(s.photo_url)}?v=${state.photoCacheBust}" alt="${esc(s.student_name)}" />
+                    <div><div style="font-weight:700;">${esc(s.student_name)}</div><div style="font-size:0.75rem;color:var(--text-secondary);">${esc(s.contact_number || "No contact")}</div></div>
+                  </div>
+                </td>
+                <td><strong>${esc(s.roll_number)}</strong></td>
+                <td>${esc(s.admission_number || "-")}</td>
+                <td>${esc(s.class_name)}</td>
+                <td><span class="badge badge-neutral">${esc(s.section)}</span></td>
+                <td>${esc(s.registration_date)}</td>
+                <td style="text-align:right;white-space:nowrap;">
+                  <button type="button" class="btn btn-ghost btn-sm" data-view-stu="${s.student_id}" title="View"><i data-lucide="eye" style="width:15px;"></i></button>
+                  <button type="button" class="btn btn-ghost btn-sm" data-edit-stu="${s.student_id}" title="Edit"><i data-lucide="pencil" style="width:15px;"></i></button>
+                  <button type="button" class="btn btn-ghost btn-sm" data-del-stu="${s.student_id}" title="Delete" style="color:var(--danger);"><i data-lucide="trash-2" style="width:15px;"></i></button>
+                </td>
+              </tr>`).join("")}
+            </tbody>
+          </table>`;
+
+        pag.innerHTML = `
+          <span>Showing ${start + 1}&ndash;${start + pageItems.length} of ${state.students.length} student(s)</span>
+          <div style="display:flex;gap:8px;">
+            <button type="button" class="btn btn-secondary btn-sm" id="stu-prev-pg" ${state.studentPage <= 1 ? "disabled" : ""}>Previous</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="stu-next-pg" ${state.studentPage >= totalPages ? "disabled" : ""}>Next</button>
+          </div>`;
+
+        document.getElementById("stu-prev-pg").onclick = () => { state.studentPage--; renderStudentsTable(); };
+        document.getElementById("stu-next-pg").onclick = () => { state.studentPage++; renderStudentsTable(); };
+        wrap.querySelectorAll("[data-view-stu]").forEach((btn) => (btn.onclick = () => openViewStudentModal(Number(btn.dataset.viewStu))));
+        wrap.querySelectorAll("[data-edit-stu]").forEach((btn) => (btn.onclick = () => openEditStudentModal(Number(btn.dataset.editStu))));
+        wrap.querySelectorAll("[data-del-stu]").forEach((btn) => (btn.onclick = () => confirmDeleteStudent(Number(btn.dataset.delStu))));
+        refreshIcons();
+      }
+
+      function openViewStudentModal(id) {
+        const s = state.students.find((x) => x.student_id === id);
+        if (!s) return;
+        Modal.open({
+          title: "Student Details",
+          bodyHtml: `
+            <div style="display:flex;gap:16px;align-items:center;margin-bottom:18px;">
+              <img src="${esc(s.photo_url)}?v=${state.photoCacheBust}" style="width:86px;height:86px;border-radius:14px;object-fit:cover;border:1px solid var(--border);" />
+              <div><h3 style="margin-bottom:4px;">${esc(s.student_name)}</h3><span class="badge badge-primary">${esc(s.class_name)} - Section ${esc(s.section)}</span></div>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;font-size:0.86rem;">
+              <div><small style="color:var(--text-secondary);">Roll Number</small><div><strong>${esc(s.roll_number)}</strong></div></div>
+              <div><small style="color:var(--text-secondary);">Admission No.</small><div><strong>${esc(s.admission_number || "-")}</strong></div></div>
+              <div><small style="color:var(--text-secondary);">Guardian Name</small><div><strong>${esc(s.guardian_name || "-")}</strong></div></div>
+              <div><small style="color:var(--text-secondary);">Contact Number</small><div><strong>${esc(s.contact_number || "-")}</strong></div></div>
+              <div><small style="color:var(--text-secondary);">Registered Date</small><div><strong>${esc(s.registration_date)}</strong></div></div>
+              <div><small style="color:var(--text-secondary);">Enrolled Photos</small><div><strong>${s.photo_count}</strong></div></div>
+            </div>`,
+          footerHtml: `<button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('modal-close-btn').click()">Close</button>`,
+        });
+      }
+
+      function openEditStudentModal(id) {
+        const s = state.students.find((x) => x.student_id === id);
+        if (!s) return;
+        let replacementPhoto = "";
+        Modal.open({
+          title: `Edit Student — ${s.student_name}`,
+          bodyHtml: `
+            <div class="form-group"><label class="form-label">Full Name *</label><input class="form-control" id="edit-stu-name" value="${esc(s.student_name)}" /></div>
+            <div class="form-grid-2">
+              <div class="form-group"><label class="form-label">Roll Number *</label><input class="form-control" id="edit-stu-roll" value="${esc(s.roll_number)}" /></div>
+              <div class="form-group"><label class="form-label">Admission Number</label><input class="form-control" id="edit-stu-adm" value="${esc(s.admission_number || "")}" /></div>
+            </div>
+            <div class="form-grid-2">
+              <div class="form-group"><label class="form-label">Class *</label><input class="form-control" id="edit-stu-class" value="${esc(s.class_name)}" /></div>
+              <div class="form-group"><label class="form-label">Section *</label><input class="form-control" id="edit-stu-sec" value="${esc(s.section)}" /></div>
+            </div>
+            <div class="form-grid-2">
+              <div class="form-group"><label class="form-label">Guardian Name</label><input class="form-control" id="edit-stu-guardian" value="${esc(s.guardian_name || "")}" /></div>
+              <div class="form-group"><label class="form-label">Contact Number</label><input class="form-control" id="edit-stu-contact" value="${esc(s.contact_number || "")}" /></div>
+            </div>
+            <div class="form-group"><label class="form-label">Replace Photograph (Optional, OpenCV validated)</label><input class="form-control" id="edit-stu-photo" type="file" accept="image/jpeg,image/png" /></div>`,
+          footerHtml: `<button type="button" class="btn btn-secondary btn-sm" id="edit-stu-cancel">Cancel</button><button type="button" class="btn btn-primary btn-sm" id="edit-stu-save">Save Changes</button>`,
+        });
+        document.getElementById("edit-stu-cancel").onclick = Modal.close;
+        document.getElementById("edit-stu-photo").onchange = (e) => {
+          const f = e.target.files[0];
+          if (!f) return;
+          const r = new FileReader();
+          r.onload = (ev) => { replacementPhoto = ev.target.result; };
+          r.readAsDataURL(f);
+        };
+        document.getElementById("edit-stu-save").onclick = async () => {
+          try {
+            await ApiClient.updateStudent(id, {
+              student_name: document.getElementById("edit-stu-name").value.trim(),
+              roll_number: document.getElementById("edit-stu-roll").value.trim(),
+              admission_number: document.getElementById("edit-stu-adm").value.trim(),
+              class_name: document.getElementById("edit-stu-class").value.trim(),
+              section: document.getElementById("edit-stu-sec").value.trim(),
+              guardian_name: document.getElementById("edit-stu-guardian").value.trim(),
+              contact_number: document.getElementById("edit-stu-contact").value.trim(),
+              photo: replacementPhoto || null,
+            });
+            state.photoCacheBust = Date.now();
+            Modal.close();
+            await renderStudentsTable();
+            showToast("Student Updated", "Student record and LBPH model updated.", "success");
+          } catch (err) {
+            showToast("Update Error", err.message, "danger");
+          }
+        };
+      }
+
+      function confirmDeleteStudent(id) {
+        const s = state.students.find((x) => x.student_id === id);
+        if (!s) return;
+        Modal.open({
+          title: "Delete Student Record",
+          bodyHtml: `<p style="font-size:0.9rem;color:var(--text-secondary);">Delete <strong>${esc(s.student_name)}</strong> (Roll ${esc(s.roll_number)})? This permanently removes their profile, photos, attendance records, and LBPH training data.</p>`,
+          footerHtml: `<button type="button" class="btn btn-secondary btn-sm" id="del-stu-cancel">Cancel</button><button type="button" class="btn btn-danger btn-sm" id="del-stu-confirm">Delete Permanently</button>`,
+        });
+        document.getElementById("del-stu-cancel").onclick = Modal.close;
+        document.getElementById("del-stu-confirm").onclick = async () => {
+          try {
+            await ApiClient.deleteStudent(id);
+            Modal.close();
+            await renderStudentsTable();
+            showToast("Deleted", `${s.student_name} removed and LBPH retrained.`, "info");
+          } catch (err) {
+            showToast("Delete Error", err.message, "danger");
+          }
+        };
+      }
+
+      ["stu-search", "stu-filter-class", "stu-filter-section"].forEach((id) => {
+        document.getElementById(id).addEventListener("input", () => { state.studentPage = 1; renderStudentsTable(); });
+      });
+      document.getElementById("stu-clear-filters").addEventListener("click", () => {
+        document.getElementById("stu-search").value = "";
+        document.getElementById("stu-filter-class").value = "All";
+        document.getElementById("stu-filter-section").value = "All";
+        state.studentPage = 1;
+        renderStudentsTable();
+      });
+
+      /* =====================================================================
+         9. AI FACE RECOGNITION ATTENDANCE
+         ===================================================================== */
+      function updateAiCameraUI(running) {
+        document.getElementById("ai-video").classList.toggle("hidden", !running);
+        document.getElementById("ai-guide").classList.toggle("hidden", !running);
+        document.getElementById("ai-cam-placeholder").classList.toggle("hidden", running);
+        document.getElementById("ai-start-cam-btn").disabled = running;
+        document.getElementById("ai-stop-cam-btn").disabled = !running;
+        const badge = document.getElementById("ai-cam-status");
+        badge.className = running ? "badge badge-success" : "badge badge-neutral";
+        badge.textContent = running ? "Camera Active" : "Camera Stopped";
+      }
+
+      async function renderAiPageOptions() {
+        try {
+          const [stuRes, setRes] = await Promise.all([ApiClient.getStudents(), ApiClient.getSettings()]);
+          state.students = stuRes.students;
+          state.settings = setRes.settings;
+          document.getElementById("ai-session-select").value = state.settings.default_session || "Morning";
+          const opts = state.students.length
+            ? state.students.map((s) => `<option value="${s.student_id}">${esc(s.student_name)} (Roll ${esc(s.roll_number)} | ${esc(s.class_name)}-${esc(s.section)})</option>`).join("")
+            : `<option value="">No students registered yet</option>`;
+          document.getElementById("ai-manual-select").innerHTML = opts;
+        } catch (err) {
+          showToast("Load Error", err.message, "danger");
+        }
+      }
+
+      document.getElementById("ai-start-cam-btn").addEventListener("click", async () => {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          showToast("Camera Unavailable", "Browser camera requires localhost or HTTPS.", "warning");
+          return;
+        }
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 640 } } });
+          state.streams.ai = stream;
+          const video = document.getElementById("ai-video");
+          video.srcObject = stream;
+          await video.play();
+          updateAiCameraUI(true);
+        } catch (err) {
+          const badge = document.getElementById("ai-cam-status");
+          badge.className = "badge badge-danger";
+          badge.textContent = "Permission Denied";
+          showToast("Camera Access Denied", err.message || "Allow camera permission.", "danger");
+        }
+      });
+      document.getElementById("ai-stop-cam-btn").addEventListener("click", () => { stopStream("ai"); updateAiCameraUI(false); });
+
+      function displayVerificationResult({ bannerClass, title, subtitle, student, statusBadge }) {
+        const banner = document.getElementById("ai-result-banner");
+        banner.className = `rec-banner ${bannerClass}`;
+        document.getElementById("ai-rec-title").textContent = title;
+        document.getElementById("ai-rec-subtitle").textContent = subtitle;
+
+        const photoBox = document.getElementById("ai-stu-photo-box");
+        if (student) {
+          photoBox.innerHTML = `<img src="${esc(student.photo_url)}?v=${state.photoCacheBust}" style="width:100%;height:100%;object-fit:cover;border-radius:12px;" />`;
+          document.getElementById("ai-stu-name").textContent = student.student_name;
+          document.getElementById("ai-stu-roll").textContent = student.roll_number;
+          document.getElementById("ai-stu-class").textContent = student.class_name;
+          document.getElementById("ai-stu-section").textContent = student.section;
+        } else {
+          photoBox.innerHTML = `<i data-lucide="user-x" style="width:32px;height:32px;"></i>`;
+          document.getElementById("ai-stu-name").textContent = "—";
+          document.getElementById("ai-stu-roll").textContent = "—";
+          document.getElementById("ai-stu-class").textContent = "—";
+          document.getElementById("ai-stu-section").textContent = "—";
+        }
+        document.getElementById("ai-att-status-wrap").innerHTML = statusBadge;
+        refreshIcons();
+      }
+
+      async function sendFrameToVerify(frameDataUrl) {
+        const btn = document.getElementById("ai-verify-btn");
+        const sessionName = document.getElementById("ai-session-select").value;
+        btn.disabled = true;
+        btn.innerHTML = `<span class="spinner"></span> Verifying...`;
+        try {
+          const res = await ApiClient.verifyFace({ image: frameDataUrl, session_name: sessionName });
+          if (res.status === "success") {
+            addNotification(`AI Marked ${res.student.student_name} Present (${sessionName}).`);
+            displayVerificationResult({
+              bannerClass: "state-success",
+              title: "Attendance Marked Successfully",
+              subtitle: `LBPH distance: ${res.distance} | ${sessionName} session at ${res.record.attendance_time}.`,
+              student: res.student,
+              statusBadge: `<span class="badge badge-success">Present (AI)</span>`,
+            });
+            showToast("Attendance Marked", `${res.student.student_name} marked Present.`, "success");
+          } else if (res.status === "already_marked") {
+            displayVerificationResult({
+              bannerClass: "state-info",
+              title: "Attendance Already Recorded",
+              subtitle: `Already marked for ${sessionName} session today (LBPH distance: ${res.distance}).`,
+              student: res.student,
+              statusBadge: `<span class="badge badge-primary">${esc(res.record.status)} (${esc(res.record.attendance_method)})</span>`,
+            });
+            showToast("Already Recorded", `${res.student.student_name} already marked for ${sessionName}.`, "info");
+          } else if (res.status === "uncertain") {
+            document.getElementById("ai-manual-select").value = String(res.student.student_id);
+            displayVerificationResult({
+              bannerClass: "state-warning",
+              title: "Unable to Verify",
+              subtitle: `Low confidence match (LBPH distance: ${res.distance}). Teacher manual verification required.`,
+              student: res.student,
+              statusBadge: `<span class="badge badge-warning">Pending Manual Review</span>`,
+            });
+            showToast("Review Required", "Low-confidence match was not automatically marked.", "warning");
+          } else {
+            displayVerificationResult({
+              bannerClass: "state-danger",
+              title: res.status === "no_face" ? "No Face Detected" : res.status === "untrained" ? "Model Not Trained" : "Unknown Face",
+              subtitle: res.message || "Attendance was NOT marked.",
+              student: null,
+              statusBadge: `<span class="badge badge-danger">Not Marked</span>`,
+            });
+            showToast("Not Marked", res.message || "Unknown face detected.", "danger");
+          }
+        } catch (err) {
+          displayVerificationResult({
+            bannerClass: "state-danger",
+            title: "Verification Error",
+            subtitle: err.message,
+            student: null,
+            statusBadge: `<span class="badge badge-danger">Error</span>`,
+          });
+          showToast("Verification Error", err.message, "danger");
+        } finally {
+          btn.disabled = false;
+          btn.innerHTML = `<i data-lucide="scan"></i> Capture and Verify`;
+          refreshIcons();
+        }
+      }
+
+      document.getElementById("ai-verify-btn").addEventListener("click", () => {
+        if (!state.streams.ai) {
+          showToast("Camera Off", "Click Start Camera (or use Verify Photo) first.", "warning");
+          return;
+        }
+        const video = document.getElementById("ai-video");
+        const canvas = document.getElementById("ai-canvas");
+        canvas.width = video.videoWidth || 640;
+        canvas.height = video.videoHeight || 480;
+        canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
+        sendFrameToVerify(canvas.toDataURL("image/jpeg", 0.9));
+      });
+
+      document.getElementById("ai-upload-verify").addEventListener("change", (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => sendFrameToVerify(ev.target.result);
+        reader.readAsDataURL(file);
+        e.target.value = "";
+      });
+
+      document.getElementById("ai-manual-verify-btn").addEventListener("click", async () => {
+        const studentId = Number(document.getElementById("ai-manual-select").value);
+        if (!studentId) {
+          showToast("No Student Selected", "Register a student first.", "warning");
+          return;
+        }
+        const sessionName = document.getElementById("ai-session-select").value;
+        try {
+          const res = await ApiClient.markManual({ student_id: studentId, status: "Manually Verified", session_name: sessionName });
+          const stu = state.students.find((s) => s.student_id === studentId);
+          addNotification(`Manually verified ${stu.student_name} (${sessionName}).`);
+          displayVerificationResult({
+            bannerClass: "state-success",
+            title: res.updated ? "Attendance Updated" : "Attendance Marked Successfully",
+            subtitle: `Manually Verified by teacher for ${sessionName} session.`,
+            student: stu,
+            statusBadge: `<span class="badge badge-warning">Manually Verified</span>`,
+          });
+          showToast("Manually Verified", `${stu.student_name} marked Manually Verified.`, "success");
+        } catch (err) {
+          showToast("Error", err.message, "danger");
+        }
+      });
+
+      /* =====================================================================
+         10. ATTENDANCE RECORDS
+         ===================================================================== */
+      async function renderRecordsTable() {
+        try {
+          const [stuRes, attRes] = await Promise.all([
+            ApiClient.getStudents(),
+            ApiClient.getAttendance({
+              date: document.getElementById("rec-filter-date").value,
+              class_name: document.getElementById("rec-filter-class").value,
+              section: document.getElementById("rec-filter-section").value,
+              status: document.getElementById("rec-filter-status").value,
+              search: document.getElementById("rec-filter-search").value.trim(),
+            }),
+          ]);
+          state.students = stuRes.students;
+          state.attendance = attRes.records;
+          syncClassSectionFilters(stuRes.classes, stuRes.sections);
+        } catch (err) {
+          showToast("Load Error", err.message, "danger");
+          return;
+        }
+
+        const wrap = document.getElementById("records-table-wrap");
+        if (!state.attendance.length) {
+          wrap.innerHTML = `<div class="empty-state"><div class="empty-state-icon"><i data-lucide="calendar-x"></i></div><h4>No Attendance Records Found</h4><p>Adjust filters or record attendance via AI Camera or Manual Entry.</p></div>`;
+          refreshIcons();
+          return;
+        }
+
+        wrap.innerHTML = `
+          <table class="data-table">
+            <thead><tr><th>Student</th><th>Roll</th><th>Class</th><th>Date</th><th>Time</th><th>Session</th><th>Status</th><th>Method</th><th style="text-align:right;">Actions</th></tr></thead>
+            <tbody>
+              ${state.attendance.map((r) => {
+                const badge = r.status === "Present" ? "badge-success" : r.status === "Manually Verified" ? "badge-warning" : "badge-danger";
+                return `<tr>
+                  <td><strong>${esc(r.student_name)}</strong></td>
+                  <td>${esc(r.roll_number)}</td>
+                  <td>${esc(r.class_name)} ${esc(r.section)}</td>
+                  <td>${esc(r.attendance_date)}</td>
+                  <td>${esc(r.attendance_time)}</td>
+                  <td>${esc(r.session_name)}</td>
+                  <td><span class="badge ${badge}">${esc(r.status)}</span></td>
+                  <td><span class="badge badge-neutral">${esc(r.attendance_method)}</span></td>
+                  <td style="text-align:right;white-space:nowrap;">
+                    <button type="button" class="btn btn-ghost btn-sm" data-rec-detail="${r.attendance_id}">Details</button>
+                    <button type="button" class="btn btn-secondary btn-sm" data-rec-edit="${r.attendance_id}">Correct</button>
+                  </td>
+                </tr>`;
+              }).join("")}
+            </tbody>
+          </table>`;
+
+        wrap.querySelectorAll("[data-rec-detail]").forEach((btn) => {
+          btn.onclick = () => {
+            const r = state.attendance.find((x) => x.attendance_id === Number(btn.dataset.recDetail));
+            Modal.open({
+              title: "Attendance Record Detail",
+              bodyHtml: `
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;font-size:0.88rem;">
+                  <div><small style="color:var(--text-secondary);">Student</small><div><strong>${esc(r.student_name)}</strong></div></div>
+                  <div><small style="color:var(--text-secondary);">Roll &amp; Class</small><div><strong>${esc(r.roll_number)} (${esc(r.class_name)}-${esc(r.section)})</strong></div></div>
+                  <div><small style="color:var(--text-secondary);">Date &amp; Time</small><div><strong>${esc(r.attendance_date)} ${esc(r.attendance_time)}</strong></div></div>
+                  <div><small style="color:var(--text-secondary);">Session</small><div><strong>${esc(r.session_name)}</strong></div></div>
+                  <div><small style="color:var(--text-secondary);">Status</small><div><strong>${esc(r.status)}</strong></div></div>
+                  <div><small style="color:var(--text-secondary);">Method</small><div><strong>${esc(r.attendance_method)}</strong></div></div>
+                </div>`,
+              footerHtml: `<button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('modal-close-btn').click()">Close</button>`,
+            });
+          };
+        });
+
+        wrap.querySelectorAll("[data-rec-edit]").forEach((btn) => {
+          btn.onclick = () => {
+            const r = state.attendance.find((x) => x.attendance_id === Number(btn.dataset.recEdit));
+            Modal.open({
+              title: `Correct Attendance — ${r.student_name}`,
+              bodyHtml: `<div class="form-group"><label class="form-label">New Status (${esc(r.attendance_date)} | ${esc(r.session_name)})</label><select class="form-control" id="corr-status"><option value="Present" ${r.status === "Present" ? "selected" : ""}>Present</option><option value="Manually Verified" ${r.status === "Manually Verified" ? "selected" : ""}>Manually Verified</option><option value="Absent" ${r.status === "Absent" ? "selected" : ""}>Absent</option></select></div>`,
+              footerHtml: `<button type="button" class="btn btn-secondary btn-sm" id="corr-cancel">Cancel</button><button type="button" class="btn btn-primary btn-sm" id="corr-save">Save Correction</button>`,
+            });
+            document.getElementById("corr-cancel").onclick = Modal.close;
+            document.getElementById("corr-save").onclick = async () => {
+              const newStatus = document.getElementById("corr-status").value;
+              await ApiClient.markManual({
+                student_id: r.student_id, status: newStatus,
+                attendance_date: r.attendance_date, session_name: r.session_name,
+              });
+              Modal.close();
+              await renderRecordsTable();
+              showToast("Updated", `Status updated to '${newStatus}'.`, "success");
+            };
+          };
+        });
+      }
+
+      document.getElementById("rec-open-manual-btn").addEventListener("click", async () => {
+        if (!state.students.length) {
+          const stuRes = await ApiClient.getStudents();
+          state.students = stuRes.students;
+        }
+        if (!state.students.length) {
+          showToast("No Students", "Register at least one student first.", "warning");
+          return;
+        }
+        Modal.open({
+          title: "Manual Attendance Entry",
+          bodyHtml: `
+            <div class="form-group"><label class="form-label">Student</label><select class="form-control" id="man-stu">${state.students.map((s) => `<option value="${s.student_id}">${esc(s.student_name)} (Roll ${esc(s.roll_number)} | ${esc(s.class_name)}-${esc(s.section)})</option>`).join("")}</select></div>
+            <div class="form-grid-2">
+              <div class="form-group"><label class="form-label">Date</label><input class="form-control" id="man-date" type="date" value="${todayISO()}" /></div>
+              <div class="form-group"><label class="form-label">Session</label><select class="form-control" id="man-session"><option value="Morning">Morning</option><option value="Afternoon">Afternoon</option><option value="Lab">Lab</option><option value="Extra Class">Extra Class</option></select></div>
+            </div>
+            <div class="form-group"><label class="form-label">Status</label><select class="form-control" id="man-status"><option value="Manually Verified">Manually Verified</option><option value="Present">Present</option><option value="Absent">Absent</option></select></div>`,
+          footerHtml: `<button type="button" class="btn btn-secondary btn-sm" id="man-cancel">Cancel</button><button type="button" class="btn btn-primary btn-sm" id="man-save">Save Attendance</button>`,
+        });
+        document.getElementById("man-cancel").onclick = Modal.close;
+        document.getElementById("man-save").onclick = async () => {
+          try {
+            await ApiClient.markManual({
+              student_id: Number(document.getElementById("man-stu").value),
+              status: document.getElementById("man-status").value,
+              attendance_date: document.getElementById("man-date").value || todayISO(),
+              session_name: document.getElementById("man-session").value,
+            });
+            Modal.close();
+            await renderRecordsTable();
+            showToast("Saved", "Manual attendance saved.", "success");
+          } catch (err) {
+            showToast("Error", err.message, "danger");
+          }
+        };
+      });
+
+      ["rec-filter-date", "rec-filter-class", "rec-filter-section", "rec-filter-status", "rec-filter-search"].forEach((id) => {
+        document.getElementById(id).addEventListener("input", renderRecordsTable);
+      });
+      document.getElementById("rec-clear-filters").addEventListener("click", () => {
+        document.getElementById("rec-filter-date").value = "";
+        document.getElementById("rec-filter-class").value = "All";
+        document.getElementById("rec-filter-section").value = "All";
+        document.getElementById("rec-filter-status").value = "All";
+        document.getElementById("rec-filter-search").value = "";
+        renderRecordsTable();
+      });
+
+      /* =====================================================================
+         11. REPORTS & ANALYTICS (Real SQL + Pandas/OpenPyXL Export)
+         ===================================================================== */
+      function currentReportQueryParams() {
+        return {
+          type: state.activeReport,
+          start_date: document.getElementById("rep-start-date").value || todayISO(),
+          end_date: document.getElementById("rep-end-date").value || todayISO(),
+          class_name: document.getElementById("rep-class").value,
+          section: document.getElementById("rep-section").value,
+        };
+      }
+
+      async function renderReports() {
+        try {
+          const stuRes = await ApiClient.getStudents();
+          syncClassSectionFilters(stuRes.classes, stuRes.sections);
+          const rep = await ApiClient.getReports(currentReportQueryParams());
+
+          document.getElementById("rep-table-title").textContent = rep.title;
+          document.getElementById("rep-table-summary").textContent = `${rep.rows.length} record(s)`;
+
+          const wrap = document.getElementById("reports-table-wrap");
+          if (!rep.rows.length) {
+            wrap.innerHTML = `<div class="empty-state"><h4>No Report Data for Selected Range</h4><p>Adjust dates/filters or mark attendance to view analytics.</p></div>`;
+          } else {
+            wrap.innerHTML = `
+              <table class="data-table">
+                <thead><tr>${rep.columns.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead>
+                <tbody>${rep.rows.map((r) => `<tr>${r.map((cell) => `<td>${esc(cell)}</td>`).join("")}</tr>`).join("")}</tbody>
+              </table>`;
+          }
+
+          if (typeof window.Chart !== "undefined") {
+            const sc = rep.charts.status_counts;
+            if (state.charts.rep1) state.charts.rep1.destroy();
+            state.charts.rep1 = new Chart(document.getElementById("rep-chart-1"), {
+              type: "bar",
+              data: { labels: Object.keys(sc), datasets: [{ label: "Records", data: Object.values(sc), backgroundColor: ["#16A34A", "#F59E0B", "#DC2626"], borderRadius: 6 }] },
+              options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } },
+            });
+
+            const mc = rep.charts.method_counts;
+            if (state.charts.rep2) state.charts.rep2.destroy();
+            state.charts.rep2 = new Chart(document.getElementById("rep-chart-2"), {
+              type: "doughnut",
+              data: { labels: ["AI Recognized", "Manual Entry"], datasets: [{ data: [mc.AI || 0, mc.Manual || 0], backgroundColor: ["#4F46E5", "#6366F1"] }] },
+              options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom" } } },
+            });
+          }
+        } catch (err) {
+          showToast("Report Error", err.message, "danger");
+        }
+      }
+
+      document.querySelectorAll("#report-tabs .tab-pill").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll("#report-tabs .tab-pill").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          state.activeReport = btn.dataset.report;
+          const end = new Date();
+          const start = new Date();
+          if (state.activeReport === "weekly") start.setDate(end.getDate() - 7);
+          else if (["monthly", "student", "class"].includes(state.activeReport)) start.setDate(end.getDate() - 30);
+          document.getElementById("rep-start-date").value = start.toISOString().slice(0, 10);
+          document.getElementById("rep-end-date").value = end.toISOString().slice(0, 10);
+          renderReports();
+        });
+      });
+      document.getElementById("rep-apply-btn").addEventListener("click", renderReports);
+
+      document.getElementById("rep-export-csv-btn").addEventListener("click", () => {
+        const qs = new URLSearchParams(currentReportQueryParams()).toString();
+        window.location.href = `/api/reports/export/csv?${qs}`;
+      });
+      document.getElementById("rep-export-excel-btn").addEventListener("click", () => {
+        const qs = new URLSearchParams(currentReportQueryParams()).toString();
+        window.location.href = `/api/reports/export/excel?${qs}`;
+      });
+
+      /* =====================================================================
+         12. SETTINGS & TEACHER PROFILE
+         ===================================================================== */
+      async function syncSettingsUI() {
+        try {
+          const res = await ApiClient.getSettings();
+          state.settings = res.settings;
+          state.requiresSignupCode = Boolean(res.settings.has_signup_code);
+          document.getElementById("set-session").value = state.settings.default_session;
+          document.getElementById("set-threshold").value = state.settings.confidence_threshold;
+          document.getElementById("set-uncertain").value = state.settings.uncertain_threshold;
+          document.getElementById("set-signup-code").value = "";
+          document.getElementById("set-code-status").textContent = state.requiresSignupCode ? "(Active)" : "(Not set)";
+        } catch (err) {
+          showToast("Settings Error", err.message, "danger");
+        }
+      }
+
+      document.getElementById("settings-api-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        try {
+          const signupCode = document.getElementById("set-signup-code").value.trim();
+          const res = await ApiClient.saveSettings({
+            default_session: document.getElementById("set-session").value,
+            confidence_threshold: Number(document.getElementById("set-threshold").value),
+            uncertain_threshold: Number(document.getElementById("set-uncertain").value),
+            ...(signupCode ? { teacher_signup_code: signupCode } : {}),
+          });
+          state.settings = res.settings;
+          state.requiresSignupCode = Boolean(res.settings.has_signup_code);
+          document.getElementById("set-signup-code").value = "";
+          document.getElementById("set-code-status").textContent = state.requiresSignupCode ? "(Active)" : "(Not set)";
+          showToast("Settings Saved", "Settings updated successfully.", "success");
+        } catch (err) {
+          showToast("Save Error", err.message, "danger");
+        }
+      });
+
+      document.getElementById("set-clear-code-btn").addEventListener("click", async () => {
+        try {
+          const res = await ApiClient.saveSettings({ clear_signup_code: true });
+          state.settings = res.settings;
+          state.requiresSignupCode = false;
+          document.getElementById("set-code-status").textContent = "(Not set)";
+          showToast("Signup Code Removed", "Any teacher can register without a code.", "info");
+        } catch (err) {
+          showToast("Error", err.message, "danger");
+        }
+      });
+
+      document.getElementById("set-retrain-btn").addEventListener("click", async () => {
+        try {
+          const res = await ApiClient.retrainModel();
+          showToast("Model Retrained", `LBPH model rebuilt for ${res.trained_students} student(s).`, "success");
+        } catch (err) {
+          showToast("Retrain Error", err.message, "danger");
+        }
+      });
+
+      document.getElementById("add-teacher-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const name = document.getElementById("add-t-name").value.trim();
+        const username = document.getElementById("add-t-user").value.trim();
+        const password = document.getElementById("add-t-pw").value;
+        try {
+          const res = await ApiClient.createColleague({ teacher_name: name, username, password });
+          e.target.reset();
+          showToast("Teacher Added", `Created account for ${res.teacher.teacher_name} (${res.teacher.username}).`, "success");
+        } catch (err) {
+          showToast("Error", err.message, "danger");
+        }
+      });
+
+      function renderProfilePage() {
+        if (!state.teacher) return;
+        document.getElementById("prof-display-name").textContent = state.teacher.teacher_name;
+        document.getElementById("prof-username").textContent = state.teacher.username;
+        document.getElementById("prof-created").textContent = `Created: ${state.teacher.created_at || todayISO()}`;
+        document.getElementById("prof-name-input").value = state.teacher.teacher_name;
+      }
+
+      document.getElementById("profile-name-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        try {
+          const res = await ApiClient.updateProfile({ teacher_name: document.getElementById("prof-name-input").value.trim() });
+          setAuthenticatedTeacher(res.teacher);
+          navigateRoute("profile");
+          showToast("Profile Updated", "Teacher display name updated.", "success");
+        } catch (err) {
+          showToast("Update Error", err.message, "danger");
+        }
+      });
+
+      document.getElementById("profile-password-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const oldPw = document.getElementById("prof-old-pw").value;
+        const newPw = document.getElementById("prof-new-pw").value;
+        const confPw = document.getElementById("prof-confirm-pw").value;
+        if (newPw.length < 6 || newPw !== confPw) {
+          showToast("Invalid Password", "New password must be at least 6 chars and match confirmation.", "danger");
+          return;
+        }
+        try {
+          await ApiClient.updatePassword({ current_password: oldPw, new_password: newPw });
+          e.target.reset();
+          showToast("Password Updated", "Your password has been updated securely.", "success");
+        } catch (err) {
+          showToast("Password Error", err.message, "danger");
+        }
+      });
+
+      /* =====================================================================
+         13. INITIALIZATION
+         ===================================================================== */
+      async function bootstrapApp() {
+        document.getElementById("rep-start-date").value = todayISO();
+        document.getElementById("rep-end-date").value = todayISO();
+        renderNotifications();
+        try {
+          const status = await ApiClient.authStatus();
+          state.csrfToken = status.csrf_token || "";
+          state.hasTeachers = Boolean(status.has_teachers);
+          state.requiresSignupCode = Boolean(status.requires_signup_code);
+          syncAuthModeUI();
+          if (status.authenticated && status.teacher) {
+            setAuthenticatedTeacher(status.teacher);
+          }
+        } catch (err) {
+          showToast("Backend Connection Error", err.message, "danger");
+        }
+        refreshIcons();
+      }
+
+      window.addEventListener("DOMContentLoaded", bootstrapApp);
+    })();
+  </script>
+</body>
+</html>
