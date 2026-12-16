@@ -341,6 +341,12 @@
     .tab-pill:hover { border-color: var(--primary); color: var(--primary); }
     .tab-pill.active { background: var(--primary); color: #FFFFFF; border-color: var(--primary); }
 
+    /* Student Self-Attendance Kiosk */
+    .student-kiosk-shell { min-height: 100vh; background: var(--bg-app); padding: 24px; }
+    .student-kiosk-wrap { max-width: 1060px; margin: 0 auto; }
+    .student-kiosk-topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
+    .camera-controls-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+
     @media (max-width: 1120px) {
       .stats-grid { grid-template-columns: repeat(2, 1fr); }
       .quick-actions-grid { grid-template-columns: repeat(2, 1fr); }
@@ -362,6 +368,17 @@
       .date-chip { display: none; }
     }
     @media (max-width: 600px) {
+      .landing-nav-inner { padding: 10px 14px; flex-wrap: wrap; }
+      .landing-nav-actions { width: 100%; display: flex; gap: 8px; }
+      .landing-nav-actions .btn { flex: 1; padding: 8px 10px; font-size: 0.78rem; }
+      .hero-section { padding: 36px 14px 44px; }
+      .hero-actions .btn { width: 100%; }
+      .scanner-frame { flex-direction: column; text-align: center; }
+      .auth-shell { padding: 14px; }
+      .auth-tabs { width: 100%; display: flex; }
+      .auth-tab { flex: 1; text-align: center; padding: 8px 10px; }
+      .student-kiosk-shell { padding: 14px; }
+      .camera-controls-row .btn, .camera-controls-row label.btn { flex: 1 1 calc(50% - 5px); min-height: 44px; }
       .page-content { padding: 16px 14px 32px; }
       .topbar { padding: 0 14px; }
       .stats-grid { grid-template-columns: 1fr; }
@@ -371,7 +388,7 @@
       .form-grid-2 { grid-template-columns: 1fr; }
       .card-body { padding: 16px; }
       .card-header { padding: 14px 16px; }
-      .auth-form-panel { padding: 28px 20px; }
+      .auth-form-panel { padding: 24px 18px; }
       .student-id-card { flex-direction: column; text-align: center; }
     }
   </style>
@@ -410,7 +427,8 @@
           <a href="#how-it-works">How It Works</a>
           <a href="#security">Security</a>
         </nav>
-        <div style="display:flex; gap:10px;">
+        <div class="landing-nav-actions" style="display:flex; gap:10px;">
+          <button type="button" class="btn btn-success btn-sm" id="landing-student-btn">Give Attendance</button>
           <button type="button" class="btn btn-secondary btn-sm" id="landing-register-btn">Create Account</button>
           <button type="button" class="btn btn-primary btn-sm" id="landing-login-btn">Teacher Login</button>
         </div>
@@ -428,6 +446,9 @@
             export CSV &amp; Excel reports.
           </p>
           <div class="hero-actions">
+            <button type="button" class="btn btn-success btn-lg" id="hero-student-btn">
+              <i data-lucide="scan-face"></i> Give Attendance (Student)
+            </button>
             <button type="button" class="btn btn-primary btn-lg" id="hero-login-btn">
               <i data-lucide="log-in"></i> <span id="hero-login-label">Teacher Login</span>
             </button>
@@ -658,6 +679,129 @@
             Create Teacher Account &amp; Sign In
           </button>
         </form>
+      </div>
+    </div>
+  </section>
+
+  <!-- =======================================================================
+       VIEW 2B: STUDENT SELF-ATTENDANCE (GIVE ATTENDANCE)
+       ======================================================================= -->
+  <section id="view-student-attendance" class="student-kiosk-shell hidden">
+    <div class="student-kiosk-wrap">
+      <div class="student-kiosk-topbar">
+        <div class="brand-lockup">
+          <span class="brand-mark">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="10" r="3"/><path d="M7 18a5 5 0 0 1 10 0"/></svg>
+          </span>
+          <div>
+            <div style="font-size:0.95rem;">SMART ATTENDANCE <span style="color:var(--primary);">PRO</span></div>
+            <div style="font-size:0.75rem;font-weight:500;color:var(--text-secondary);">Student Check-In Camera</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-secondary btn-sm" id="stu-att-back-btn">
+            <i data-lucide="arrow-left"></i> Back to Home
+          </button>
+          <button type="button" class="btn btn-primary btn-sm" id="stu-att-teacher-btn">
+            <i data-lucide="log-in"></i> Teacher Login
+          </button>
+        </div>
+      </div>
+
+      <div class="split-grid">
+        <!-- Camera Check-In Panel -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Mark Your Attendance</div>
+              <div class="card-subtitle">Start your camera, look directly at the lens, and tap Capture &amp; Mark.</div>
+            </div>
+            <span class="badge badge-neutral" id="stu-att-cam-status">Camera Stopped</span>
+          </div>
+          <div class="card-body">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;flex-wrap:wrap;">
+              <label for="stu-att-session" style="font-size:0.84rem;font-weight:600;">Class Session:</label>
+              <select class="form-control" id="stu-att-session" style="width:auto;min-width:150px;padding:7px 12px;">
+                <option value="Morning">Morning</option>
+                <option value="Afternoon">Afternoon</option>
+                <option value="Lab">Lab</option>
+                <option value="Extra Class">Extra Class</option>
+              </select>
+            </div>
+
+            <div class="camera-stage">
+              <video id="stu-att-video" class="hidden" autoplay playsinline muted></video>
+              <div class="camera-overlay-guide hidden" id="stu-att-guide"></div>
+              <div class="camera-placeholder" id="stu-att-placeholder">
+                <i data-lucide="scan-face" style="width:44px;height:44px;margin-bottom:10px;color:#818CF8;"></i>
+                <div style="font-weight:600;color:#F9FAFB;">Ready for Student Check-In</div>
+                <div style="font-size:0.8rem;margin-top:4px;">Tap "Start Camera" or "Phone Camera" below.</div>
+              </div>
+            </div>
+            <canvas id="stu-att-canvas" class="hidden"></canvas>
+
+            <div class="camera-controls-row">
+              <button type="button" class="btn btn-primary" id="stu-att-start-btn">
+                <i data-lucide="video"></i> Start Camera
+              </button>
+              <button type="button" class="btn btn-danger" id="stu-att-stop-btn" disabled>
+                <i data-lucide="video-off"></i> Stop
+              </button>
+              <button type="button" class="btn btn-success" id="stu-att-verify-btn" style="flex:1 1 100%;">
+                <i data-lucide="scan"></i> Capture &amp; Mark Attendance
+              </button>
+              <label class="btn btn-secondary" style="flex:1 1 100%;cursor:pointer;">
+                <i data-lucide="smartphone"></i> Take Photo / Upload Image
+                <input type="file" id="stu-att-file-input" accept="image/jpeg,image/png" capture="user" class="hidden" />
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Confirmation Panel -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Attendance Status</div>
+              <div class="card-subtitle">Instant AI face verification feedback</div>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="rec-banner" id="stu-att-banner">
+              <i data-lucide="clock" style="width:20px;"></i>
+              <div>
+                <div style="font-weight:700;" id="stu-att-title">Waiting for Camera Check-In</div>
+                <div style="font-size:0.8rem;" id="stu-att-subtitle">Only registered students can mark attendance.</div>
+              </div>
+            </div>
+
+            <div class="student-id-card">
+              <div class="student-id-photo" id="stu-att-avatar">
+                <i data-lucide="user" style="width:32px;height:32px;"></i>
+              </div>
+              <div style="flex:1;min-width:0;">
+                <div style="font-weight:800;font-size:1.05rem;" id="stu-att-name">&mdash;</div>
+                <div style="font-size:0.84rem;color:var(--text-secondary);margin-top:4px;">
+                  Roll No: <strong id="stu-att-roll" style="color:var(--text-main);">&mdash;</strong>
+                </div>
+                <div style="font-size:0.84rem;color:var(--text-secondary);">
+                  Class: <strong id="stu-att-class" style="color:var(--text-main);">&mdash;</strong>
+                  &bull; Section: <strong id="stu-att-section" style="color:var(--text-main);">&mdash;</strong>
+                </div>
+                <div style="margin-top:8px;" id="stu-att-badge">
+                  <span class="badge badge-neutral">Status: Pending</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="alert alert-info">
+              <i data-lucide="info" style="width:18px;flex-shrink:0;margin-top:2px;"></i>
+              <div style="font-size:0.8rem;">
+                If your face is not recognized or shows <strong>Unable to Verify</strong>, please ask your teacher to mark your attendance manually after logging in.
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   </section>
@@ -1205,7 +1349,7 @@
         activeReport: "daily",
         photoCacheBust: Date.now(),
         charts: { dashTrend: null, dashClass: null, rep1: null, rep2: null },
-        streams: { reg: null, ai: null },
+        streams: { reg: null, ai: null, stuAtt: null },
       };
 
       /* =====================================================================
@@ -1251,6 +1395,8 @@
         deleteStudent: (id) => ApiClient.request(`/api/students/${id}`, { method: "DELETE" }),
 
         verifyFace: (payload) => ApiClient.request("/api/attendance/verify-face", { method: "POST", body: JSON.stringify(payload) }),
+        studentGiveAttendance: (payload) => ApiClient.request("/api/student-attendance/mark", { method: "POST", body: JSON.stringify(payload) }),
+        studentKioskConfig: () => ApiClient.request("/api/student-attendance/config"),
         markManual: (payload) => ApiClient.request("/api/attendance/manual", { method: "POST", body: JSON.stringify(payload) }),
         getAttendance: (params = {}) => ApiClient.request(`/api/attendance?${new URLSearchParams(params).toString()}`),
 
@@ -1329,8 +1475,10 @@
       function stopAllCameras() {
         stopStream("reg");
         stopStream("ai");
+        stopStream("stuAtt");
         updateRegCameraUI(false);
         updateAiCameraUI(false);
+        updateStudentKioskCameraUI(false);
       }
 
       function switchTopView(viewName) {
@@ -1338,6 +1486,7 @@
         state.view = viewName;
         document.getElementById("view-landing").classList.toggle("hidden", viewName !== "landing");
         document.getElementById("view-auth").classList.toggle("hidden", viewName !== "auth");
+        document.getElementById("view-student-attendance").classList.toggle("hidden", viewName !== "student-attendance");
         document.getElementById("app-shell").classList.toggle("hidden", viewName !== "app");
         refreshIcons();
       }
@@ -1424,7 +1573,166 @@
       }
       document.getElementById("landing-login-btn").addEventListener("click", () => openAuthScreen("login"));
       document.getElementById("landing-register-btn").addEventListener("click", () => openAuthScreen("register"));
+      document.getElementById("landing-student-btn").addEventListener("click", openStudentAttendanceScreen);
+      document.getElementById("hero-student-btn").addEventListener("click", openStudentAttendanceScreen);
       document.getElementById("hero-login-btn").addEventListener("click", () => openAuthScreen());
+
+      /* =====================================================================
+         4B. STUDENT SELF-ATTENDANCE (GIVE ATTENDANCE) HANDLERS
+         ===================================================================== */
+      function updateStudentKioskCameraUI(running) {
+        document.getElementById("stu-att-video").classList.toggle("hidden", !running);
+        document.getElementById("stu-att-guide").classList.toggle("hidden", !running);
+        document.getElementById("stu-att-placeholder").classList.toggle("hidden", running);
+        document.getElementById("stu-att-start-btn").disabled = running;
+        document.getElementById("stu-att-stop-btn").disabled = !running;
+        const badge = document.getElementById("stu-att-cam-status");
+        badge.className = running ? "badge badge-success" : "badge badge-neutral";
+        badge.textContent = running ? "Camera Active" : "Camera Stopped";
+      }
+
+      async function openStudentAttendanceScreen() {
+        switchTopView("student-attendance");
+        try {
+          const cfg = await ApiClient.studentKioskConfig();
+          if (cfg.default_session) {
+            document.getElementById("stu-att-session").value = cfg.default_session;
+          }
+        } catch (_) {}
+      }
+
+      document.getElementById("stu-att-back-btn").addEventListener("click", () => switchTopView("landing"));
+      document.getElementById("stu-att-teacher-btn").addEventListener("click", () => openAuthScreen("login"));
+
+      document.getElementById("stu-att-start-btn").addEventListener("click", async () => {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          showToast("Camera Note", "Live camera needs localhost or HTTPS. Use 'Take Photo / Upload Image' on mobile HTTP.", "warning");
+          return;
+        }
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 640 } } });
+          state.streams.stuAtt = stream;
+          const video = document.getElementById("stu-att-video");
+          video.srcObject = stream;
+          await video.play();
+          updateStudentKioskCameraUI(true);
+        } catch (err) {
+          const badge = document.getElementById("stu-att-cam-status");
+          badge.className = "badge badge-danger";
+          badge.textContent = "Permission Denied";
+          showToast("Camera Permission Error", err.message || "Allow camera permission or use Take Photo.", "danger");
+        }
+      });
+
+      document.getElementById("stu-att-stop-btn").addEventListener("click", () => {
+        stopStream("stuAtt");
+        updateStudentKioskCameraUI(false);
+      });
+
+      function displayStudentKioskResult({ bannerClass, title, subtitle, student, badgeHtml }) {
+        const banner = document.getElementById("stu-att-banner");
+        banner.className = `rec-banner ${bannerClass}`;
+        document.getElementById("stu-att-title").textContent = title;
+        document.getElementById("stu-att-subtitle").textContent = subtitle;
+        const avatar = document.getElementById("stu-att-avatar");
+        if (student) {
+          avatar.innerHTML = `<span style="font-weight:800;font-size:1.35rem;color:var(--primary);">${esc(initials(student.student_name))}</span>`;
+          document.getElementById("stu-att-name").textContent = student.student_name;
+          document.getElementById("stu-att-roll").textContent = student.roll_number;
+          document.getElementById("stu-att-class").textContent = student.class_name;
+          document.getElementById("stu-att-section").textContent = student.section;
+        } else {
+          avatar.innerHTML = `<i data-lucide="user-x" style="width:32px;height:32px;"></i>`;
+          document.getElementById("stu-att-name").textContent = "—";
+          document.getElementById("stu-att-roll").textContent = "—";
+          document.getElementById("stu-att-class").textContent = "—";
+          document.getElementById("stu-att-section").textContent = "—";
+        }
+        document.getElementById("stu-att-badge").innerHTML = badgeHtml;
+        refreshIcons();
+      }
+
+      async function submitStudentCheckInFrame(dataUrl) {
+        const btn = document.getElementById("stu-att-verify-btn");
+        const sessionName = document.getElementById("stu-att-session").value;
+        btn.disabled = true;
+        btn.innerHTML = `<span class="spinner"></span> Checking Face...`;
+        try {
+          const res = await ApiClient.studentGiveAttendance({ image: dataUrl, session_name: sessionName });
+          if (res.status === "success") {
+            displayStudentKioskResult({
+              bannerClass: "state-success",
+              title: "Attendance Marked Successfully",
+              subtitle: `Marked Present for ${sessionName} session at ${res.record.attendance_time}.`,
+              student: res.student,
+              badgeHtml: `<span class="badge badge-success">Present (${esc(sessionName)})</span>`,
+            });
+            showToast("Attendance Marked", `Welcome, ${res.student.student_name}!`, "success");
+          } else if (res.status === "already_marked") {
+            displayStudentKioskResult({
+              bannerClass: "state-info",
+              title: "Attendance Already Recorded",
+              subtitle: `You are already marked for ${sessionName} session today.`,
+              student: res.student,
+              badgeHtml: `<span class="badge badge-primary">${esc(res.record.status)}</span>`,
+            });
+            showToast("Already Marked", `${res.student.student_name} is already marked.`, "info");
+          } else if (res.status === "uncertain") {
+            displayStudentKioskResult({
+              bannerClass: "state-warning",
+              title: "Unable to Verify",
+              subtitle: res.message,
+              student: null,
+              badgeHtml: `<span class="badge badge-warning">Ask Teacher to Verify</span>`,
+            });
+            showToast("Verification Needed", "Please ask your teacher to verify manually.", "warning");
+          } else {
+            displayStudentKioskResult({
+              bannerClass: "state-danger",
+              title: res.status === "no_face" ? "No Face Detected" : res.status === "untrained" ? "System Not Ready" : "Unknown Face",
+              subtitle: res.message || "Face not recognized. Attendance NOT marked.",
+              student: null,
+              badgeHtml: `<span class="badge badge-danger">Not Marked</span>`,
+            });
+            showToast("Not Marked", res.message || "Unknown face.", "danger");
+          }
+        } catch (err) {
+          displayStudentKioskResult({
+            bannerClass: "state-danger",
+            title: "Check-In Error",
+            subtitle: err.message,
+            student: null,
+            badgeHtml: `<span class="badge badge-danger">Error</span>`,
+          });
+          showToast("Check-In Error", err.message, "danger");
+        } finally {
+          btn.disabled = false;
+          btn.innerHTML = `<i data-lucide="scan"></i> Capture &amp; Mark Attendance`;
+          refreshIcons();
+        }
+      }
+
+      document.getElementById("stu-att-verify-btn").addEventListener("click", () => {
+        if (!state.streams.stuAtt) {
+          showToast("Camera Off", "Tap Start Camera (or Take Photo / Upload Image) first.", "warning");
+          return;
+        }
+        const video = document.getElementById("stu-att-video");
+        const canvas = document.getElementById("stu-att-canvas");
+        canvas.width = video.videoWidth || 640;
+        canvas.height = video.videoHeight || 480;
+        canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
+        submitStudentCheckInFrame(canvas.toDataURL("image/jpeg", 0.9));
+      });
+
+      document.getElementById("stu-att-file-input").addEventListener("change", (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => submitStudentCheckInFrame(ev.target.result);
+        reader.readAsDataURL(file);
+        e.target.value = "";
+      });
       document.getElementById("arch-login-btn").addEventListener("click", () => openAuthScreen());
       document.getElementById("auth-back-landing").addEventListener("click", () => switchTopView("landing"));
       document.getElementById("tab-login-btn").addEventListener("click", () => openAuthTab("login"));
