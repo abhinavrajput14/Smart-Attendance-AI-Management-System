@@ -369,8 +369,8 @@
     }
     @media (max-width: 600px) {
       .landing-nav-inner { padding: 10px 14px; flex-wrap: wrap; }
-      .landing-nav-actions { width: 100%; display: flex; gap: 8px; }
-      .landing-nav-actions .btn { flex: 1; padding: 8px 10px; font-size: 0.78rem; }
+      .landing-nav-actions { width: 100%; display: flex; flex-wrap: wrap; gap: 6px; }
+      .landing-nav-actions .btn { flex: 1 1 auto; padding: 8px 8px; font-size: 0.76rem; }
       .hero-section { padding: 36px 14px 44px; }
       .hero-actions .btn { width: 100%; }
       .scanner-frame { flex-direction: column; text-align: center; }
@@ -729,6 +729,17 @@
               </select>
             </div>
 
+            <div id="stu-att-static-box" class="hidden" style="margin-bottom:12px;">
+              <div class="alert alert-info" style="margin-bottom:10px;font-size:0.8rem;">
+                <i data-lucide="info" style="width:16px;flex-shrink:0;margin-top:2px;"></i>
+                <div><strong>Static Host Mode:</strong> Python OpenCV LBPH requires the Flask server. Capture your photo and enter your Roll Number below to log attendance in this browser.</div>
+              </div>
+              <div class="form-group" style="margin-bottom:0;">
+                <label class="form-label" for="stu-att-roll-input">Your Registered Roll Number <span class="req">*</span></label>
+                <input class="form-control" id="stu-att-roll-input" type="text" placeholder="e.g. 101" />
+              </div>
+            </div>
+
             <div class="camera-stage">
               <video id="stu-att-video" class="hidden" autoplay playsinline muted></video>
               <div class="camera-overlay-guide hidden" id="stu-att-guide"></div>
@@ -867,7 +878,7 @@
             <i data-lucide="search" class="search-icon" style="width:16px;"></i>
             <input type="search" id="global-search-input" placeholder="Search students by name or roll..." />
           </div>
-          <span class="badge badge-success"><span class="dot"></span> Live Backend</span>
+          <span class="badge badge-success" id="topbar-backend-pill"><span class="dot"></span> Live Backend</span>
         </div>
 
         <div class="topbar-right">
@@ -1059,7 +1070,18 @@
                 <span class="badge badge-neutral" id="reg-cam-status">Camera Idle</span>
               </div>
               <div class="card-body">
-                <div class="camera-stage">
+                <div id="stu-att-static-box" class="hidden" style="margin-bottom:12px;">
+              <div class="alert alert-info" style="margin-bottom:10px;font-size:0.8rem;">
+                <i data-lucide="info" style="width:16px;flex-shrink:0;margin-top:2px;"></i>
+                <div><strong>Static Host Mode:</strong> Python OpenCV LBPH requires the Flask server. Capture your photo and enter your Roll Number below to log attendance in this browser.</div>
+              </div>
+              <div class="form-group" style="margin-bottom:0;">
+                <label class="form-label" for="stu-att-roll-input">Your Registered Roll Number <span class="req">*</span></label>
+                <input class="form-control" id="stu-att-roll-input" type="text" placeholder="e.g. 101" />
+              </div>
+            </div>
+
+            <div class="camera-stage">
                   <video id="reg-video" class="hidden" autoplay playsinline muted></video>
                   <div class="camera-overlay-guide hidden" id="reg-guide"></div>
                   <div class="camera-placeholder" id="reg-cam-placeholder">
@@ -1131,7 +1153,18 @@
                 <span class="badge badge-neutral" id="ai-cam-status">Camera Stopped</span>
               </div>
               <div class="card-body">
-                <div class="camera-stage">
+                <div id="stu-att-static-box" class="hidden" style="margin-bottom:12px;">
+              <div class="alert alert-info" style="margin-bottom:10px;font-size:0.8rem;">
+                <i data-lucide="info" style="width:16px;flex-shrink:0;margin-top:2px;"></i>
+                <div><strong>Static Host Mode:</strong> Python OpenCV LBPH requires the Flask server. Capture your photo and enter your Roll Number below to log attendance in this browser.</div>
+              </div>
+              <div class="form-group" style="margin-bottom:0;">
+                <label class="form-label" for="stu-att-roll-input">Your Registered Roll Number <span class="req">*</span></label>
+                <input class="form-control" id="stu-att-roll-input" type="text" placeholder="e.g. 101" />
+              </div>
+            </div>
+
+            <div class="camera-stage">
                   <video id="ai-video" class="hidden" autoplay playsinline muted></video>
                   <div class="camera-overlay-guide hidden" id="ai-guide"></div>
                   <div class="camera-placeholder" id="ai-cam-placeholder">
@@ -1250,6 +1283,10 @@
               <div class="card-body">
                 <form id="settings-api-form">
                   <div class="form-group">
+                    <label class="form-label" for="set-backend-url">Flask Backend Server URL <span id="set-backend-mode-lbl" style="font-weight:500;color:var(--text-secondary);"></span></label>
+                    <input class="form-control" id="set-backend-url" type="url" placeholder="Leave blank for same-origin (or enter https://your-app.onrender.com)" />
+                  </div>
+                  <div class="form-group">
                     <label class="form-label" for="set-session">Default Session</label>
                     <select class="form-control" id="set-session">
                       <option value="Morning">Morning</option><option value="Afternoon">Afternoon</option><option value="Lab">Lab</option><option value="Extra Class">Extra Class</option>
@@ -1335,6 +1372,8 @@
         route: "dashboard",
         hasTeachers: false,
         requiresSignupCode: false,
+        backendMode: "flask",     // 'flask' | 'static' (auto-detected)
+        apiBaseUrl: "",
         teacher: null,
         csrfToken: "",
         students: [],
@@ -1353,17 +1392,518 @@
       };
 
       /* =====================================================================
-         1. REAL FLASK API CLIENT (Session Cookies + X-CSRF-Token)
+         1. HYBRID API CLIENT (Auto-detects Flask Backend vs Static Host)
          ===================================================================== */
+      const LS_KEYS = {
+        teachers: "sap_teachers_v1",
+        students: "sap_students_v1",
+        attendance: "sap_attendance_v1",
+        settings: "sap_settings_v1",
+        sessionTeacher: "sap_session_teacher_v1",
+        apiUrl: "sap_api_base_url_v1",
+      };
+
+      const readLS = (k, fallback) => {
+        try {
+          const raw = localStorage.getItem(k);
+          return raw ? JSON.parse(raw) : fallback;
+        } catch (_) { return fallback; }
+      };
+      const writeLS = (k, v) => {
+        try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {}
+      };
+
+      async function hashSecret(secret, salt) {
+        const s = salt || Math.random().toString(36).slice(2) + Date.now().toString(36);
+        if (window.crypto && window.crypto.subtle && window.TextEncoder) {
+          const buf = await window.crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${s}:${secret}`));
+          const hex = Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+          return `${s}:${hex}`;
+        }
+        // Fallback hash when crypto.subtle is unavailable on non-HTTPS non-localhost origins
+        let h = 2166136261;
+        const txt = `${s}:${secret}`;
+        for (let i = 0; i < txt.length; i++) {
+          h ^= txt.charCodeAt(i);
+          h = Math.imul(h, 16777619);
+        }
+        return `${s}:${(h >>> 0).toString(16)}`;
+      }
+      async function verifySecret(secret, stored) {
+        if (!stored || !stored.includes(":")) return false;
+        const salt = stored.split(":", 1)[0];
+        return (await hashSecret(secret, salt)) === stored;
+      }
+
+      function serializeStaticStudent(s) {
+        return {
+          student_id: s.student_id,
+          student_name: s.student_name,
+          roll_number: s.roll_number,
+          admission_number: s.admission_number || "",
+          class_name: s.class_name,
+          section: s.section,
+          guardian_name: s.guardian_name || "",
+          contact_number: s.contact_number || "",
+          registration_date: s.registration_date,
+          photo_count: s.photo_data_url ? 1 : 0,
+          photo_url: s.photo_data_url || "",
+          photo_data_url: s.photo_data_url || "",
+        };
+      }
+
+      const StaticBackend = {
+        getSettingsObj() {
+          return { default_session: "Morning", confidence_threshold: 65, uncertain_threshold: 85, teacher_signup_code_hash: "", ...readLS(LS_KEYS.settings, {}) };
+        },
+        requireSession() {
+          let t = state.teacher;
+          if (!t) {
+            try {
+              const raw = sessionStorage.getItem(LS_KEYS.sessionTeacher);
+              if (raw) t = JSON.parse(raw);
+            } catch (_) {}
+          }
+          if (!t) throw new Error("Authentication required. Please log in.");
+          return t;
+        },
+        async authStatus() {
+          const teachers = readLS(LS_KEYS.teachers, []);
+          const set = this.getSettingsObj();
+          let sessionT = null;
+          try {
+            const raw = sessionStorage.getItem(LS_KEYS.sessionTeacher);
+            if (raw) sessionT = JSON.parse(raw);
+          } catch (_) {}
+          return {
+            has_teachers: teachers.length > 0,
+            requires_signup_code: Boolean(set.teacher_signup_code_hash),
+            authenticated: Boolean(sessionT),
+            teacher: sessionT,
+            csrf_token: "static-local-session",
+          };
+        },
+        async registerTeacher(p) {
+          const name = (p.teacher_name || "").trim();
+          const username = (p.username || "").trim();
+          const password = p.password || "";
+          const set = this.getSettingsObj();
+          if (set.teacher_signup_code_hash && !(await verifySecret((p.signup_code || "").trim(), set.teacher_signup_code_hash))) {
+            throw new Error("Invalid School Teacher Code.");
+          }
+          if (name.length < 2) throw new Error("Teacher full name must be at least 2 characters.");
+          if (!/^[A-Za-z0-9_.-]{3,50}$/.test(username)) throw new Error("Username must be 3-50 valid characters.");
+          if (password.length < 6) throw new Error("Password must be at least 6 characters long.");
+          const teachers = readLS(LS_KEYS.teachers, []);
+          if (teachers.some((t) => t.username.toLowerCase() === username.toLowerCase())) {
+            throw new Error(`Username '${username}' is already taken.`);
+          }
+          const created = {
+            teacher_id: Date.now(),
+            teacher_name: name,
+            username,
+            password_hash: await hashSecret(password),
+            created_at: todayISO(),
+          };
+          teachers.push(created);
+          writeLS(LS_KEYS.teachers, teachers);
+          const safe = { teacher_id: created.teacher_id, teacher_name: created.teacher_name, username: created.username, created_at: created.created_at };
+          sessionStorage.setItem(LS_KEYS.sessionTeacher, JSON.stringify(safe));
+          return { teacher: safe };
+        },
+        async login(p) {
+          const username = (p.username || "").trim();
+          const password = p.password || "";
+          const teachers = readLS(LS_KEYS.teachers, []);
+          const found = teachers.find((t) => t.username.toLowerCase() === username.toLowerCase());
+          if (!found || !(await verifySecret(password, found.password_hash))) {
+            throw new Error("Invalid teacher username or password.");
+          }
+          const safe = { teacher_id: found.teacher_id, teacher_name: found.teacher_name, username: found.username, created_at: found.created_at };
+          sessionStorage.setItem(LS_KEYS.sessionTeacher, JSON.stringify(safe));
+          return { teacher: safe };
+        },
+        async logout() {
+          sessionStorage.removeItem(LS_KEYS.sessionTeacher);
+          return { ok: true };
+        },
+        async createColleague(p) {
+          this.requireSession();
+          const name = (p.teacher_name || "").trim();
+          const username = (p.username || "").trim();
+          const password = p.password || "";
+          if (name.length < 2 || !/^[A-Za-z0-9_.-]{3,50}$/.test(username) || password.length < 6) {
+            throw new Error("Provide valid name, username (3+ chars), and password (6+ chars).");
+          }
+          const teachers = readLS(LS_KEYS.teachers, []);
+          if (teachers.some((t) => t.username.toLowerCase() === username.toLowerCase())) {
+            throw new Error(`Username '${username}' already exists.`);
+          }
+          const created = { teacher_id: Date.now(), teacher_name: name, username, password_hash: await hashSecret(password), created_at: todayISO() };
+          teachers.push(created);
+          writeLS(LS_KEYS.teachers, teachers);
+          return { teacher: { teacher_id: created.teacher_id, teacher_name: created.teacher_name, username: created.username, created_at: created.created_at } };
+        },
+        async updateProfile(p) {
+          const t = this.requireSession();
+          const newName = (p.teacher_name || "").trim();
+          if (newName.length < 2) throw new Error("Display name must be at least 2 characters.");
+          const teachers = readLS(LS_KEYS.teachers, []);
+          const idx = teachers.findIndex((x) => x.teacher_id === t.teacher_id);
+          if (idx !== -1) { teachers[idx].teacher_name = newName; writeLS(LS_KEYS.teachers, teachers); }
+          const updated = { ...t, teacher_name: newName };
+          sessionStorage.setItem(LS_KEYS.sessionTeacher, JSON.stringify(updated));
+          return { teacher: updated };
+        },
+        async updatePassword(p) {
+          const t = this.requireSession();
+          const teachers = readLS(LS_KEYS.teachers, []);
+          const idx = teachers.findIndex((x) => x.teacher_id === t.teacher_id);
+          if (idx === -1 || !(await verifySecret(p.current_password || "", teachers[idx].password_hash))) {
+            throw new Error("Current password is incorrect.");
+          }
+          if ((p.new_password || "").length < 6) throw new Error("New password must be at least 6 characters.");
+          teachers[idx].password_hash = await hashSecret(p.new_password);
+          writeLS(LS_KEYS.teachers, teachers);
+          return { ok: true };
+        },
+        getDashboard() {
+          this.requireSession();
+          const students = readLS(LS_KEYS.students, []);
+          const attendance = readLS(LS_KEYS.attendance, []);
+          const today = todayISO();
+          const total = students.length;
+          const presentToday = new Set(attendance.filter((a) => a.attendance_date === today && (a.status === "Present" || a.status === "Manually Verified")).map((a) => a.student_id)).size;
+          const absentToday = Math.max(total - presentToday, 0);
+          const pct = total > 0 ? Math.round((presentToday / total) * 1000) / 10 : 0;
+
+          const dates = [...new Set(attendance.map((a) => a.attendance_date))].sort().slice(-7);
+          const trendDates = dates.length ? dates : [today];
+          const trends = trendDates.map((d) => {
+            const p = new Set(attendance.filter((a) => a.attendance_date === d && (a.status === "Present" || a.status === "Manually Verified")).map((a) => a.student_id)).size;
+            return { attendance_date: d, present_count: p, absent_count: Math.max(total - p, 0) };
+          });
+
+          const clsMap = {};
+          students.forEach((s) => {
+            const k = `${s.class_name}|${s.section}`;
+            if (!clsMap[k]) clsMap[k] = { class_name: s.class_name, section: s.section, total_students: 0, present_count: 0 };
+            clsMap[k].total_students += 1;
+            if (attendance.some((a) => a.student_id === s.student_id && a.attendance_date === today && (a.status === "Present" || a.status === "Manually Verified"))) {
+              clsMap[k].present_count += 1;
+            }
+          });
+          const class_summary = Object.values(clsMap).map((c) => ({ ...c, rate: c.total_students > 0 ? Math.round((c.present_count / c.total_students) * 1000) / 10 : 0 }));
+          const recent_activity = attendance.slice(0, 8).map((r) => {
+            const s = students.find((x) => x.student_id === r.student_id) || {};
+            return { ...r, student_name: s.student_name || "Unknown", roll_number: s.roll_number || "-", class_name: s.class_name || "-", section: s.section || "" };
+          });
+          return { stats: { total_students: total, present_today: presentToday, absent_today: absentToday, attendance_percentage: pct }, trends, class_summary, recent_activity };
+        },
+        getStudents(params = {}) {
+          this.requireSession();
+          const all = readLS(LS_KEYS.students, []);
+          const classes = [...new Set(all.map((s) => s.class_name))].sort();
+          const sections = [...new Set(all.map((s) => s.section))].sort();
+          const q = (params.search || "").trim().toLowerCase();
+          const filtered = all.filter((s) => {
+            if (params.class_name && params.class_name !== "All" && s.class_name !== params.class_name) return false;
+            if (params.section && params.section !== "All" && s.section !== params.section) return false;
+            if (q && !`${s.student_name} ${s.roll_number} ${s.admission_number || ""}`.toLowerCase().includes(q)) return false;
+            return true;
+          });
+          return { students: filtered.map(serializeStaticStudent), classes, sections };
+        },
+        registerStudent(p) {
+          this.requireSession();
+          const name = (p.student_name || "").trim();
+          const roll = (p.roll_number || "").trim();
+          const cls = (p.class_name || "").trim();
+          const sec = (p.section || "").trim();
+          if (name.length < 2) throw new Error("Full Name must be at least 2 characters.");
+          if (!/^[A-Za-z0-9-]+$/.test(roll)) throw new Error("Valid Roll Number is required.");
+          if (!p.consent) throw new Error("Student or guardian consent is required.");
+          if (!p.photos || !p.photos.length) throw new Error("Please capture or upload at least 1 photograph.");
+
+          const students = readLS(LS_KEYS.students, []);
+          if (students.some((s) => s.roll_number.toLowerCase() === roll.toLowerCase() && s.class_name === cls && s.section === sec)) {
+            throw new Error(`Roll Number '${roll}' is already registered in ${cls} - ${sec}.`);
+          }
+          const created = {
+            student_id: Date.now(),
+            student_name: name,
+            roll_number: roll,
+            admission_number: (p.admission_number || "").trim(),
+            class_name: cls,
+            section: sec,
+            guardian_name: (p.guardian_name || "").trim(),
+            contact_number: (p.contact_number || "").trim(),
+            photo_data_url: p.photos[0],
+            registration_date: todayISO(),
+          };
+          students.unshift(created);
+          writeLS(LS_KEYS.students, students);
+          return { student: serializeStaticStudent(created) };
+        },
+        updateStudent(id, p) {
+          this.requireSession();
+          const students = readLS(LS_KEYS.students, []);
+          const idx = students.findIndex((s) => s.student_id === id);
+          if (idx === -1) throw new Error("Student not found.");
+          const roll = (p.roll_number || "").trim();
+          const cls = (p.class_name || "").trim();
+          const sec = (p.section || "").trim();
+          if (students.some((s) => s.student_id !== id && s.roll_number.toLowerCase() === roll.toLowerCase() && s.class_name === cls && s.section === sec)) {
+            throw new Error(`Another student already has Roll '${roll}' in ${cls} - ${sec}.`);
+          }
+          students[idx] = {
+            ...students[idx],
+            student_name: (p.student_name || "").trim(),
+            roll_number: roll,
+            admission_number: (p.admission_number || "").trim(),
+            class_name: cls,
+            section: sec,
+            guardian_name: (p.guardian_name || "").trim(),
+            contact_number: (p.contact_number || "").trim(),
+            photo_data_url: p.photo || students[idx].photo_data_url,
+          };
+          writeLS(LS_KEYS.students, students);
+          return { student: serializeStaticStudent(students[idx]) };
+        },
+        deleteStudent(id) {
+          this.requireSession();
+          writeLS(LS_KEYS.students, readLS(LS_KEYS.students, []).filter((s) => s.student_id !== id));
+          writeLS(LS_KEYS.attendance, readLS(LS_KEYS.attendance, []).filter((a) => a.student_id !== id));
+          return { ok: true };
+        },
+        verifyFace(p) {
+          this.requireSession();
+          return {
+            status: "uncertain",
+            message: "Static Host Mode cannot run OpenCV LBPH. Use Manual Teacher Verification or connect a Flask Backend URL in Settings.",
+            student: readLS(LS_KEYS.students, [])[0] ? serializeStaticStudent(readLS(LS_KEYS.students, [])[0]) : null,
+            record: null,
+          };
+        },
+        studentGiveAttendance(p) {
+          const roll = (p.roll_number || "").trim();
+          if (!roll) {
+            return { status: "no_face", message: "Enter your Roll Number in Static Host Mode (or connect Flask backend for automated OpenCV recognition).", student: null, record: null };
+          }
+          const students = readLS(LS_KEYS.students, []);
+          const stu = students.find((s) => s.roll_number.toLowerCase() === roll.toLowerCase());
+          if (!stu) {
+            return { status: "unknown", message: `No registered student found with Roll Number '${roll}'.`, student: null, record: null };
+          }
+          const sessionName = p.session_name || this.getSettingsObj().default_session || "Morning";
+          const today = todayISO();
+          const attendance = readLS(LS_KEYS.attendance, []);
+          const existing = attendance.find((a) => a.student_id === stu.student_id && a.attendance_date === today && a.session_name === sessionName);
+          if (existing) {
+            return {
+              status: "already_marked",
+              message: "Attendance Already Recorded",
+              student: { student_name: stu.student_name, roll_number: stu.roll_number, class_name: stu.class_name, section: stu.section },
+              record: existing,
+            };
+          }
+          const rec = {
+            attendance_id: Date.now(),
+            student_id: stu.student_id,
+            attendance_date: today,
+            attendance_time: new Date().toTimeString().slice(0, 8),
+            status: "Present",
+            attendance_method: "Manual",
+            session_name: sessionName,
+          };
+          attendance.unshift(rec);
+          writeLS(LS_KEYS.attendance, attendance);
+          return {
+            status: "success",
+            message: "Attendance Marked Successfully",
+            student: { student_name: stu.student_name, roll_number: stu.roll_number, class_name: stu.class_name, section: stu.section },
+            record: rec,
+          };
+        },
+        markManual(p) {
+          this.requireSession();
+          const attendance = readLS(LS_KEYS.attendance, []);
+          const targetDate = p.attendance_date || todayISO();
+          const sessionName = p.session_name || "Morning";
+          const idx = attendance.findIndex((a) => a.student_id === p.student_id && a.attendance_date === targetDate && a.session_name === sessionName);
+          if (idx !== -1) {
+            attendance[idx].status = p.status;
+            attendance[idx].attendance_method = "Manual";
+            writeLS(LS_KEYS.attendance, attendance);
+            return { record: attendance[idx], updated: true };
+          }
+          const rec = {
+            attendance_id: Date.now(),
+            student_id: p.student_id,
+            attendance_date: targetDate,
+            attendance_time: new Date().toTimeString().slice(0, 8),
+            status: p.status,
+            attendance_method: "Manual",
+            session_name: sessionName,
+          };
+          attendance.unshift(rec);
+          writeLS(LS_KEYS.attendance, attendance);
+          return { record: rec, updated: false };
+        },
+        getAttendance(params = {}) {
+          this.requireSession();
+          const students = readLS(LS_KEYS.students, []);
+          const q = (params.search || "").trim().toLowerCase();
+          const rows = readLS(LS_KEYS.attendance, []).map((r) => {
+            const s = students.find((x) => x.student_id === r.student_id) || {};
+            return { ...r, student_name: s.student_name || "Deleted", roll_number: s.roll_number || "-", class_name: s.class_name || "-", section: s.section || "" };
+          }).filter((r) => {
+            if (params.date && r.attendance_date !== params.date) return false;
+            if (params.class_name && params.class_name !== "All" && r.class_name !== params.class_name) return false;
+            if (params.section && params.section !== "All" && r.section !== params.section) return false;
+            if (params.status && params.status !== "All" && r.status !== params.status) return false;
+            if (q && !`${r.student_name} ${r.roll_number}`.toLowerCase().includes(q)) return false;
+            return true;
+          });
+          return { records: rows };
+        },
+        getReports(params = {}) {
+          this.requireSession();
+          const students = readLS(LS_KEYS.students, []).filter((s) =>
+            (!params.class_name || params.class_name === "All" || s.class_name === params.class_name) &&
+            (!params.section || params.section === "All" || s.section === params.section)
+          );
+          const ids = new Set(students.map((s) => s.student_id));
+          const start = params.start_date || todayISO();
+          const end = params.end_date || todayISO();
+          const inRange = readLS(LS_KEYS.attendance, []).filter((a) => a.attendance_date >= start && a.attendance_date <= end && ids.has(a.student_id));
+          const status_counts = { Present: 0, "Manually Verified": 0, Absent: 0 };
+          const method_counts = { AI: 0, Manual: 0 };
+          inRange.forEach((r) => {
+            status_counts[r.status] = (status_counts[r.status] || 0) + 1;
+            method_counts[r.attendance_method] = (method_counts[r.attendance_method] || 0) + 1;
+          });
+
+          const type = params.type || "daily";
+          if (["daily", "weekly", "monthly"].includes(type)) {
+            const titles = { daily: "Daily Attendance Report", weekly: "Weekly Attendance Overview", monthly: "Monthly Attendance Report" };
+            return {
+              title: titles[type],
+              columns: ["Student Name", "Roll No.", "Class", "Section", "Date", "Time", "Status", "Method", "Session"],
+              rows: inRange.map((r) => {
+                const s = students.find((x) => x.student_id === r.student_id) || {};
+                return [s.student_name || "-", s.roll_number || "-", s.class_name || "-", s.section || "-", r.attendance_date, r.attendance_time, r.status, r.attendance_method, r.session_name];
+              }),
+              charts: { status_counts, method_counts },
+            };
+          }
+          if (type === "student" || type === "class") {
+            const appMap = {};
+            inRange.forEach((a) => {
+              const s = students.find((x) => x.student_id === a.student_id);
+              if (!s) return;
+              const k = `${s.class_name}|${s.section}`;
+              if (!appMap[k]) appMap[k] = new Set();
+              appMap[k].add(a.attendance_date);
+            });
+            const stuRows = students.map((s) => {
+              const k = `${s.class_name}|${s.section}`;
+              const app = appMap[k] ? appMap[k].size : 0;
+              const pres = new Set(inRange.filter((a) => a.student_id === s.student_id && (a.status === "Present" || a.status === "Manually Verified")).map((a) => a.attendance_date)).size;
+              return { s, pres, app, ab: Math.max(app - pres, 0), pct: app > 0 ? (pres / app) * 100 : 0 };
+            });
+            if (type === "student") {
+              return {
+                title: "Student-Wise Attendance Report",
+                columns: ["Student Name", "Roll No.", "Class", "Section", "Present Days", "Applicable Days", "Absent Days", "Attendance %"],
+                rows: stuRows.map((r) => [r.s.student_name, r.s.roll_number, r.s.class_name, r.s.section, r.pres, r.app, r.ab, `${r.pct.toFixed(2)}%`]),
+                charts: { status_counts, method_counts },
+              };
+            }
+            const grp = {};
+            stuRows.forEach((r) => {
+              const k = `${r.s.class_name}|${r.s.section}`;
+              if (!grp[k]) grp[k] = { cls: r.s.class_name, sec: r.s.section, count: 0, pres: 0, app: 0 };
+              grp[k].count += 1; grp[k].pres += r.pres; grp[k].app += r.app;
+            });
+            return {
+              title: "Class-Wise Attendance Report",
+              columns: ["Class", "Section", "Students", "Present Student-Days", "Applicable Student-Days", "Average %"],
+              rows: Object.values(grp).map((g) => [g.cls, g.sec, g.count, g.pres, g.app, `${g.app > 0 ? ((g.pres / g.app) * 100).toFixed(2) : "0.00"}%`]),
+              charts: { status_counts, method_counts },
+            };
+          }
+          if (type === "present") {
+            const pRows = inRange.filter((r) => r.attendance_date === end && (r.status === "Present" || r.status === "Manually Verified"));
+            return {
+              title: `Present Students (${end})`,
+              columns: ["Student Name", "Roll No.", "Class", "Section", "Time", "Status", "Method"],
+              rows: pRows.map((r) => {
+                const s = students.find((x) => x.student_id === r.student_id) || {};
+                return [s.student_name || "-", s.roll_number || "-", s.class_name || "-", s.section || "-", r.attendance_time, r.status, r.attendance_method];
+              }),
+              charts: { status_counts, method_counts },
+            };
+          }
+          const presentIds = new Set(inRange.filter((r) => r.attendance_date === end && (r.status === "Present" || r.status === "Manually Verified")).map((r) => r.student_id));
+          return {
+            title: `Absent Students (${end})`,
+            columns: ["Student Name", "Roll No.", "Class", "Section", "Contact", "Status"],
+            rows: students.filter((s) => !presentIds.has(s.student_id)).map((s) => [s.student_name, s.roll_number, s.class_name, s.section, s.contact_number || "-", "Absent / Unmarked"]),
+            charts: { status_counts, method_counts },
+          };
+        },
+        getSettings() {
+          this.requireSession();
+          const s = this.getSettingsObj();
+          return { settings: { default_session: s.default_session, confidence_threshold: s.confidence_threshold, uncertain_threshold: s.uncertain_threshold, has_signup_code: Boolean(s.teacher_signup_code_hash) } };
+        },
+        async saveSettings(p) {
+          this.requireSession();
+          const s = this.getSettingsObj();
+          if (p.default_session) s.default_session = p.default_session;
+          if (p.confidence_threshold !== undefined) s.confidence_threshold = Number(p.confidence_threshold);
+          if (p.uncertain_threshold !== undefined) s.uncertain_threshold = Number(p.uncertain_threshold);
+          if (p.clear_signup_code) s.teacher_signup_code_hash = "";
+          else if (p.teacher_signup_code) s.teacher_signup_code_hash = await hashSecret(String(p.teacher_signup_code).trim());
+          writeLS(LS_KEYS.settings, s);
+          return this.getSettings();
+        },
+      };
+
       const ApiClient = {
+        async detectBackend(customBaseUrl = null) {
+          const base = (customBaseUrl !== null ? customBaseUrl : (localStorage.getItem(LS_KEYS.apiUrl) || "")).replace(/\/$/, "");
+          state.apiBaseUrl = base;
+          try {
+            const resp = await fetch(`${base}/api/health`, { credentials: base ? "include" : "same-origin" });
+            const ct = (resp.headers.get("content-type") || "").toLowerCase();
+            if (resp.ok && ct.includes("application/json")) {
+              const data = await resp.json().catch(() => null);
+              if (data && data.ok === true) {
+                state.backendMode = "flask";
+                return true;
+              }
+            }
+          } catch (_) {}
+          state.backendMode = "static";
+          return false;
+        },
+
         async request(endpoint, options = {}) {
+          const base = state.apiBaseUrl.replace(/\/$/, "");
           const method = (options.method || "GET").toUpperCase();
           const headers = { ...(options.headers || {}) };
           if (method !== "GET" && method !== "HEAD") {
             headers["Content-Type"] = "application/json";
             if (state.csrfToken) headers["X-CSRF-Token"] = state.csrfToken;
           }
-          const resp = await fetch(endpoint, { credentials: "same-origin", ...options, method, headers });
+          const resp = await fetch(`${base}${endpoint}`, {
+            credentials: base ? "include" : "same-origin",
+            ...options,
+            method,
+            headers,
+          });
           const data = await resp.json().catch(() => ({}));
           if (resp.status === 401 && state.teacher) {
             state.teacher = null;
@@ -1380,35 +1920,56 @@
           return data;
         },
 
-        authStatus: () => ApiClient.request("/api/auth/status"),
-        registerTeacher: (payload) => ApiClient.request("/api/auth/register", { method: "POST", body: JSON.stringify(payload) }),
-        login: (payload) => ApiClient.request("/api/auth/login", { method: "POST", body: JSON.stringify(payload) }),
-        logout: () => ApiClient.request("/api/auth/logout", { method: "POST" }),
-        createColleague: (payload) => ApiClient.request("/api/auth/teachers", { method: "POST", body: JSON.stringify(payload) }),
-        updateProfile: (payload) => ApiClient.request("/api/auth/profile", { method: "PUT", body: JSON.stringify(payload) }),
-        updatePassword: (payload) => ApiClient.request("/api/auth/password", { method: "PUT", body: JSON.stringify(payload) }),
+        authStatus: () => (state.backendMode === "static" ? StaticBackend.authStatus() : ApiClient.request("/api/auth/status")),
+        registerTeacher: (p) => (state.backendMode === "static" ? StaticBackend.registerTeacher(p) : ApiClient.request("/api/auth/register", { method: "POST", body: JSON.stringify(p) })),
+        login: (p) => (state.backendMode === "static" ? StaticBackend.login(p) : ApiClient.request("/api/auth/login", { method: "POST", body: JSON.stringify(p) })),
+        logout: () => (state.backendMode === "static" ? StaticBackend.logout() : ApiClient.request("/api/auth/logout", { method: "POST" })),
+        createColleague: (p) => (state.backendMode === "static" ? StaticBackend.createColleague(p) : ApiClient.request("/api/auth/teachers", { method: "POST", body: JSON.stringify(p) })),
+        updateProfile: (p) => (state.backendMode === "static" ? StaticBackend.updateProfile(p) : ApiClient.request("/api/auth/profile", { method: "PUT", body: JSON.stringify(p) })),
+        updatePassword: (p) => (state.backendMode === "static" ? StaticBackend.updatePassword(p) : ApiClient.request("/api/auth/password", { method: "PUT", body: JSON.stringify(p) })),
 
-        getDashboard: () => ApiClient.request("/api/dashboard"),
-        getStudents: (params = {}) => ApiClient.request(`/api/students?${new URLSearchParams(params).toString()}`),
-        registerStudent: (payload) => ApiClient.request("/api/students", { method: "POST", body: JSON.stringify(payload) }),
-        updateStudent: (id, payload) => ApiClient.request(`/api/students/${id}`, { method: "PUT", body: JSON.stringify(payload) }),
-        deleteStudent: (id) => ApiClient.request(`/api/students/${id}`, { method: "DELETE" }),
+        getDashboard: () => (state.backendMode === "static" ? Promise.resolve(StaticBackend.getDashboard()) : ApiClient.request("/api/dashboard")),
+        getStudents: (params = {}) => (state.backendMode === "static" ? Promise.resolve(StaticBackend.getStudents(params)) : ApiClient.request(`/api/students?${new URLSearchParams(params).toString()}`)),
+        registerStudent: (p) => (state.backendMode === "static" ? Promise.resolve(StaticBackend.registerStudent(p)) : ApiClient.request("/api/students", { method: "POST", body: JSON.stringify(p) })),
+        updateStudent: (id, p) => (state.backendMode === "static" ? Promise.resolve(StaticBackend.updateStudent(id, p)) : ApiClient.request(`/api/students/${id}`, { method: "PUT", body: JSON.stringify(p) })),
+        deleteStudent: (id) => (state.backendMode === "static" ? Promise.resolve(StaticBackend.deleteStudent(id)) : ApiClient.request(`/api/students/${id}`, { method: "DELETE" })),
 
-        verifyFace: (payload) => ApiClient.request("/api/attendance/verify-face", { method: "POST", body: JSON.stringify(payload) }),
-        studentGiveAttendance: (payload) => ApiClient.request("/api/student-attendance/mark", { method: "POST", body: JSON.stringify(payload) }),
-        studentKioskConfig: () => ApiClient.request("/api/student-attendance/config"),
-        markManual: (payload) => ApiClient.request("/api/attendance/manual", { method: "POST", body: JSON.stringify(payload) }),
-        getAttendance: (params = {}) => ApiClient.request(`/api/attendance?${new URLSearchParams(params).toString()}`),
+        verifyFace: (p) => (state.backendMode === "static" ? Promise.resolve(StaticBackend.verifyFace(p)) : ApiClient.request("/api/attendance/verify-face", { method: "POST", body: JSON.stringify(p) })),
+        studentGiveAttendance: (p) => (state.backendMode === "static" ? Promise.resolve(StaticBackend.studentGiveAttendance(p)) : ApiClient.request("/api/student-attendance/mark", { method: "POST", body: JSON.stringify(p) })),
+        studentKioskConfig: () => (state.backendMode === "static" ? Promise.resolve({ default_session: StaticBackend.getSettingsObj().default_session }) : ApiClient.request("/api/student-attendance/config")),
+        markManual: (p) => (state.backendMode === "static" ? Promise.resolve(StaticBackend.markManual(p)) : ApiClient.request("/api/attendance/manual", { method: "POST", body: JSON.stringify(p) })),
+        getAttendance: (params = {}) => (state.backendMode === "static" ? Promise.resolve(StaticBackend.getAttendance(params)) : ApiClient.request(`/api/attendance?${new URLSearchParams(params).toString()}`)),
 
-        getReports: (params = {}) => ApiClient.request(`/api/reports?${new URLSearchParams(params).toString()}`),
-        getSettings: () => ApiClient.request("/api/settings"),
-        saveSettings: (payload) => ApiClient.request("/api/settings", { method: "PUT", body: JSON.stringify(payload) }),
-        retrainModel: () => ApiClient.request("/api/settings/retrain", { method: "POST" }),
+        getReports: (params = {}) => (state.backendMode === "static" ? Promise.resolve(StaticBackend.getReports(params)) : ApiClient.request(`/api/reports?${new URLSearchParams(params).toString()}`)),
+        getSettings: () => (state.backendMode === "static" ? Promise.resolve(StaticBackend.getSettings()) : ApiClient.request("/api/settings")),
+        saveSettings: (p) => (state.backendMode === "static" ? StaticBackend.saveSettings(p) : ApiClient.request("/api/settings", { method: "PUT", body: JSON.stringify(p) })),
+        retrainModel: () => (state.backendMode === "static" ? Promise.resolve({ trained_students: readLS(LS_KEYS.students, []).length }) : ApiClient.request("/api/settings/retrain", { method: "POST" })),
       };
 
       /* =====================================================================
          2. HELPERS, TOASTS & MODALS
          ===================================================================== */
+      function studentAvatarUrl(student) {
+        if (!student) return "";
+        if (student.photo_data_url) return student.photo_data_url;
+        if (student.photo_url && student.photo_url.startsWith("data:")) return student.photo_url;
+        if (student.photo_url) return `${state.apiBaseUrl.replace(/\/$/, "")}${student.photo_url}?v=${state.photoCacheBust}`;
+        return "";
+      }
+      function syncBackendModeUI() {
+        const pill = document.getElementById("topbar-backend-pill");
+        if (pill) {
+          if (state.backendMode === "flask") {
+            pill.className = "badge badge-success";
+            pill.innerHTML = `<span class="dot"></span> Live Flask Backend`;
+          } else {
+            pill.className = "badge badge-warning";
+            pill.innerHTML = `<span class="dot"></span> Static Host Mode`;
+          }
+        }
+        const stuBox = document.getElementById("stu-att-static-box");
+        if (stuBox) stuBox.classList.toggle("hidden", state.backendMode === "flask");
+      }
       function esc(str) {
         return String(str ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
       }
@@ -1655,10 +2216,15 @@
       async function submitStudentCheckInFrame(dataUrl) {
         const btn = document.getElementById("stu-att-verify-btn");
         const sessionName = document.getElementById("stu-att-session").value;
+        const rollNumber = (document.getElementById("stu-att-roll-input")?.value || "").trim();
         btn.disabled = true;
         btn.innerHTML = `<span class="spinner"></span> Checking Face...`;
         try {
-          const res = await ApiClient.studentGiveAttendance({ image: dataUrl, session_name: sessionName });
+          const res = await ApiClient.studentGiveAttendance({
+            image: dataUrl,
+            session_name: sessionName,
+            roll_number: rollNumber,
+          });
           if (res.status === "success") {
             displayStudentKioskResult({
               bannerClass: "state-success",
@@ -1714,6 +2280,10 @@
 
       document.getElementById("stu-att-verify-btn").addEventListener("click", () => {
         if (!state.streams.stuAtt) {
+          if (state.backendMode === "static") {
+            submitStudentCheckInFrame("");
+            return;
+          }
           showToast("Camera Off", "Tap Start Camera (or Take Photo / Upload Image) first.", "warning");
           return;
         }
@@ -2123,10 +2693,13 @@
           <table class="data-table">
             <thead><tr><th>Student</th><th>Roll No.</th><th>Admission No.</th><th>Class</th><th>Section</th><th>Registered</th><th style="text-align:right;">Actions</th></tr></thead>
             <tbody>
-              ${pageItems.map((s) => `<tr>
+              ${pageItems.map((s) => {
+                const src = studentAvatarUrl(s);
+                const imgTag = src ? `<img class="avatar" src="${esc(src)}" alt="${esc(s.student_name)}" />` : `<span class="avatar">${esc(initials(s.student_name))}</span>`;
+                return `<tr>
                 <td>
                   <div style="display:flex;align-items:center;gap:10px;">
-                    <img class="avatar" src="${esc(s.photo_url)}?v=${state.photoCacheBust}" alt="${esc(s.student_name)}" />
+                    ${imgTag}
                     <div><div style="font-weight:700;">${esc(s.student_name)}</div><div style="font-size:0.75rem;color:var(--text-secondary);">${esc(s.contact_number || "No contact")}</div></div>
                   </div>
                 </td>
@@ -2140,7 +2713,7 @@
                   <button type="button" class="btn btn-ghost btn-sm" data-edit-stu="${s.student_id}" title="Edit"><i data-lucide="pencil" style="width:15px;"></i></button>
                   <button type="button" class="btn btn-ghost btn-sm" data-del-stu="${s.student_id}" title="Delete" style="color:var(--danger);"><i data-lucide="trash-2" style="width:15px;"></i></button>
                 </td>
-              </tr>`).join("")}
+              </tr>`;}).join("")}
             </tbody>
           </table>`;
 
@@ -2162,11 +2735,15 @@
       function openViewStudentModal(id) {
         const s = state.students.find((x) => x.student_id === id);
         if (!s) return;
+        const src = studentAvatarUrl(s);
+        const photoEl = src
+          ? `<img src="${esc(src)}" style="width:86px;height:86px;border-radius:14px;object-fit:cover;border:1px solid var(--border);" />`
+          : `<span class="avatar" style="width:86px;height:86px;font-size:1.5rem;">${esc(initials(s.student_name))}</span>`;
         Modal.open({
           title: "Student Details",
           bodyHtml: `
             <div style="display:flex;gap:16px;align-items:center;margin-bottom:18px;">
-              <img src="${esc(s.photo_url)}?v=${state.photoCacheBust}" style="width:86px;height:86px;border-radius:14px;object-fit:cover;border:1px solid var(--border);" />
+              ${photoEl}
               <div><h3 style="margin-bottom:4px;">${esc(s.student_name)}</h3><span class="badge badge-primary">${esc(s.class_name)} - Section ${esc(s.section)}</span></div>
             </div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;font-size:0.86rem;">
@@ -2324,7 +2901,10 @@
 
         const photoBox = document.getElementById("ai-stu-photo-box");
         if (student) {
-          photoBox.innerHTML = `<img src="${esc(student.photo_url)}?v=${state.photoCacheBust}" style="width:100%;height:100%;object-fit:cover;border-radius:12px;" />`;
+          const src = studentAvatarUrl(student);
+          photoBox.innerHTML = src
+            ? `<img src="${esc(src)}" style="width:100%;height:100%;object-fit:cover;border-radius:12px;" />`
+            : `<span style="font-weight:800;font-size:1.3rem;">${esc(initials(student.student_name))}</span>`;
           document.getElementById("ai-stu-name").textContent = student.student_name;
           document.getElementById("ai-stu-roll").textContent = student.roll_number;
           document.getElementById("ai-stu-class").textContent = student.class_name;
@@ -2607,11 +3187,13 @@
         };
       }
 
+      let lastReportDataset = { title: "Attendance Report", columns: [], rows: [] };
       async function renderReports() {
         try {
           const stuRes = await ApiClient.getStudents();
           syncClassSectionFilters(stuRes.classes, stuRes.sections);
           const rep = await ApiClient.getReports(currentReportQueryParams());
+          lastReportDataset = rep;
 
           document.getElementById("rep-table-title").textContent = rep.title;
           document.getElementById("rep-table-summary").textContent = `${rep.rows.length} record(s)`;
@@ -2665,13 +3247,42 @@
       });
       document.getElementById("rep-apply-btn").addEventListener("click", renderReports);
 
+      function downloadBlobFile(filename, content, mimeType) {
+        const blob = new Blob([content], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      }
+
       document.getElementById("rep-export-csv-btn").addEventListener("click", () => {
-        const qs = new URLSearchParams(currentReportQueryParams()).toString();
-        window.location.href = `/api/reports/export/csv?${qs}`;
+        if (state.backendMode === "flask") {
+          const qs = new URLSearchParams(currentReportQueryParams()).toString();
+          window.location.href = `${state.apiBaseUrl.replace(/\/$/, "")}/api/reports/export/csv?${qs}`;
+          return;
+        }
+        if (!lastReportDataset.rows.length) { showToast("No Data", "Generate a non-empty report first.", "warning"); return; }
+        const lines = [
+          lastReportDataset.columns.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(","),
+          ...lastReportDataset.rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")),
+        ];
+        downloadBlobFile(`${state.activeReport}_attendance_report_${todayISO()}.csv`, lines.join("\r\n"), "text/csv;charset=utf-8;");
       });
       document.getElementById("rep-export-excel-btn").addEventListener("click", () => {
-        const qs = new URLSearchParams(currentReportQueryParams()).toString();
-        window.location.href = `/api/reports/export/excel?${qs}`;
+        if (state.backendMode === "flask") {
+          const qs = new URLSearchParams(currentReportQueryParams()).toString();
+          window.location.href = `${state.apiBaseUrl.replace(/\/$/, "")}/api/reports/export/excel?${qs}`;
+          return;
+        }
+        if (!lastReportDataset.rows.length) { showToast("No Data", "Generate a non-empty report first.", "warning"); return; }
+        const hdr = `<Row>${lastReportDataset.columns.map((c) => `<Cell><Data ss:Type="String">${esc(c)}</Data></Cell>`).join("")}</Row>`;
+        const body = lastReportDataset.rows.map((r) => `<Row>${r.map((c) => `<Cell><Data ss:Type="String">${esc(c)}</Data></Cell>`).join("")}</Row>`).join("");
+        const xml = `<?xml version="1.0"?><?mso-application progid="Excel.Sheet"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Worksheet ss:Name="Attendance Report"><Table>${hdr}${body}</Table></Worksheet></Workbook>`;
+        downloadBlobFile(`${state.activeReport}_attendance_report_${todayISO()}.xls`, xml, "application/vnd.ms-excel");
       });
 
       /* =====================================================================
@@ -2682,6 +3293,8 @@
           const res = await ApiClient.getSettings();
           state.settings = res.settings;
           state.requiresSignupCode = Boolean(res.settings.has_signup_code);
+          document.getElementById("set-backend-url").value = state.apiBaseUrl || "";
+          document.getElementById("set-backend-mode-lbl").textContent = state.backendMode === "flask" ? "(Connected to Flask)" : "(Static Host Mode)";
           document.getElementById("set-session").value = state.settings.default_session;
           document.getElementById("set-threshold").value = state.settings.confidence_threshold;
           document.getElementById("set-uncertain").value = state.settings.uncertain_threshold;
@@ -2695,6 +3308,12 @@
       document.getElementById("settings-api-form").addEventListener("submit", async (e) => {
         e.preventDefault();
         try {
+          const customUrl = document.getElementById("set-backend-url").value.trim().replace(/\/$/, "");
+          if (customUrl) localStorage.setItem(LS_KEYS.apiUrl, customUrl);
+          else localStorage.removeItem(LS_KEYS.apiUrl);
+          await ApiClient.detectBackend(customUrl);
+          syncBackendModeUI();
+
           const signupCode = document.getElementById("set-signup-code").value.trim();
           const res = await ApiClient.saveSettings({
             default_session: document.getElementById("set-session").value,
@@ -2706,6 +3325,7 @@
           state.requiresSignupCode = Boolean(res.settings.has_signup_code);
           document.getElementById("set-signup-code").value = "";
           document.getElementById("set-code-status").textContent = state.requiresSignupCode ? "(Active)" : "(Not set)";
+          document.getElementById("set-backend-mode-lbl").textContent = state.backendMode === "flask" ? "(Connected to Flask)" : "(Static Host Mode)";
           showToast("Settings Saved", "Settings updated successfully.", "success");
         } catch (err) {
           showToast("Save Error", err.message, "danger");
@@ -2793,6 +3413,8 @@
         document.getElementById("rep-end-date").value = todayISO();
         renderNotifications();
         try {
+          await ApiClient.detectBackend();
+          syncBackendModeUI();
           const status = await ApiClient.authStatus();
           state.csrfToken = status.csrf_token || "";
           state.hasTeachers = Boolean(status.has_teachers);
