@@ -1062,18 +1062,11 @@
 
             <div class="card">
               <div class="card-header">
-                <div><div class="card-title">Photo Enrollment</div><div class="card-subtitle">Capture 1&ndash;5 clear single-face photos or upload JPG/PNG (max 5 MB).</div></div>
+                <div><div class="card-title">Photo Enrollment</div><div class="card-subtitle">Capture 1&ndash;5 clear single-face photos or upload JPG/PNG (max 12 MB).</div></div>
                 <span class="badge badge-neutral" id="reg-cam-status">Camera Idle</span>
               </div>
               <div class="card-body">
-                <div id="stu-att-static-box" class="hidden" style="margin-bottom:12px;">
-              <div class="alert alert-info" style="margin-bottom:0;font-size:0.8rem;">
-                <i data-lucide="info" style="width:16px;flex-shrink:0;margin-top:2px;"></i>
-                <div><strong>Static Host Mode:</strong> Camera check-in compares your face image against enrolled student photos in this browser (connect Flask in Settings for full OpenCV LBPH).</div>
-              </div>
-            </div>
-
-            <div class="camera-stage">
+                <div class="camera-stage">
                   <video id="reg-video" class="hidden" autoplay playsinline muted></video>
                   <div class="camera-overlay-guide hidden" id="reg-guide"></div>
                   <div class="camera-placeholder" id="reg-cam-placeholder">
@@ -1145,14 +1138,7 @@
                 <span class="badge badge-neutral" id="ai-cam-status">Camera Stopped</span>
               </div>
               <div class="card-body">
-                <div id="stu-att-static-box" class="hidden" style="margin-bottom:12px;">
-              <div class="alert alert-info" style="margin-bottom:0;font-size:0.8rem;">
-                <i data-lucide="info" style="width:16px;flex-shrink:0;margin-top:2px;"></i>
-                <div><strong>Static Host Mode:</strong> Camera check-in compares your face image against enrolled student photos in this browser (connect Flask in Settings for full OpenCV LBPH).</div>
-              </div>
-            </div>
-
-            <div class="camera-stage">
+                <div class="camera-stage">
                   <video id="ai-video" class="hidden" autoplay playsinline muted></video>
                   <div class="camera-overlay-guide hidden" id="ai-guide"></div>
                   <div class="camera-placeholder" id="ai-cam-placeholder">
@@ -1602,7 +1588,7 @@
           });
           return { students: filtered.map(serializeStaticStudent), classes, sections };
         },
-        registerStudent(p) {
+        async registerStudent(p) {
           this.requireSession();
           const name = (p.student_name || "").trim();
           const roll = (p.roll_number || "").trim();
@@ -1617,6 +1603,13 @@
           if (students.some((s) => s.roll_number.toLowerCase() === roll.toLowerCase() && s.class_name === cls && s.section === sec)) {
             throw new Error(`Roll Number '${roll}' is already registered in ${cls} - ${sec}.`);
           }
+          const sigs = [];
+          for (const photoUrl of p.photos) {
+            const list = await this.extractPortraitSignatures(photoUrl);
+            sigs.push(...list);
+          }
+          if (!sigs.length) throw new Error("Uploaded photo appears blank or low contrast. Please use a clear front-facing photo.");
+
           const created = {
             student_id: Date.now(),
             student_name: name,
@@ -1627,13 +1620,14 @@
             guardian_name: (p.guardian_name || "").trim(),
             contact_number: (p.contact_number || "").trim(),
             photo_data_url: p.photos[0],
+            face_signatures: sigs,
             registration_date: todayISO(),
           };
           students.unshift(created);
           writeLS(LS_KEYS.students, students);
           return { student: serializeStaticStudent(created) };
         },
-        updateStudent(id, p) {
+        async updateStudent(id, p) {
           this.requireSession();
           const students = readLS(LS_KEYS.students, []);
           const idx = students.findIndex((s) => s.student_id === id);
@@ -1643,6 +1637,11 @@
           const sec = (p.section || "").trim();
           if (students.some((s) => s.student_id !== id && s.roll_number.toLowerCase() === roll.toLowerCase() && s.class_name === cls && s.section === sec)) {
             throw new Error(`Another student already has Roll '${roll}' in ${cls} - ${sec}.`);
+          }
+          let newSigs = students[idx].face_signatures || null;
+          if (p.photo) {
+            newSigs = await this.extractPortraitSignatures(p.photo);
+            if (!newSigs.length) throw new Error("Replacement photo appears blank or low contrast.");
           }
           students[idx] = {
             ...students[idx],
@@ -1654,7 +1653,7 @@
             guardian_name: (p.guardian_name || "").trim(),
             contact_number: (p.contact_number || "").trim(),
             photo_data_url: p.photo || students[idx].photo_data_url,
-            face_signature: p.photo ? null : students[idx].face_signature,
+            face_signatures: newSigs,
           };
           writeLS(LS_KEYS.students, students);
           return { student: serializeStaticStudent(students[idx]) };
@@ -1665,45 +1664,190 @@
           writeLS(LS_KEYS.attendance, readLS(LS_KEYS.attendance, []).filter((a) => a.student_id !== id));
           return { ok: true };
         },
-        async extractFaceSignature(dataUrl) {
-          if (!dataUrl) return null;
+        _loadImage(dataUrl) {
           return new Promise((resolve) => {
+            if (!dataUrl) { resolve(null); return; }
             const img = new Image();
-            img.onload = () => {
-              const size = 32;
-              const canvas = document.createElement("canvas");
-              canvas.width = size;
-              canvas.height = size;
-              const ctx = canvas.getContext("2d");
-              const cropW = img.width * 0.65;
-              const cropH = img.height * 0.65;
-              const sx = (img.width - cropW) / 2;
-              const sy = (img.height - cropH) / 2;
-              ctx.drawImage(img, sx, sy, cropW, cropH, 0, 0, size, size);
-              const px = ctx.getImageData(0, 0, size, size).data;
-              const gray = new Float32Array(size * size);
-              let sum = 0;
-              for (let i = 0; i < size * size; i++) {
-                const g = 0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2];
-                gray[i] = g;
-                sum += g;
-              }
-              const mean = sum / gray.length;
-              let sqSum = 0;
-              for (let i = 0; i < gray.length; i++) {
-                const d = gray[i] - mean;
-                sqSum += d * d;
-              }
-              const std = Math.sqrt(sqSum / gray.length);
-              if (std < 6) { resolve(null); return; }
-              const norm = Math.sqrt(sqSum) || 1;
-              const vec = new Array(gray.length);
-              for (let i = 0; i < gray.length; i++) vec[i] = Number(((gray[i] - mean) / norm).toFixed(5));
-              resolve(vec);
-            };
+            img.onload = () => resolve(img);
             img.onerror = () => resolve(null);
             img.src = dataUrl;
           });
+        },
+        _normalizeVec(arr, minStd = 0) {
+          let sum = 0;
+          for (let i = 0; i < arr.length; i++) sum += arr[i];
+          const mean = sum / arr.length;
+          let sqSum = 0;
+          for (let i = 0; i < arr.length; i++) {
+            const d = arr[i] - mean;
+            sqSum += d * d;
+          }
+          const std = Math.sqrt(sqSum / arr.length);
+          if (minStd > 0 && std < minStd) return null;
+          const norm = Math.sqrt(sqSum);
+          if (norm < 1e-5) return null;
+          const out = new Array(arr.length);
+          for (let i = 0; i < arr.length; i++) out[i] = Number(((arr[i] - mean) / norm).toFixed(3));
+          return out;
+        },
+        _extractCropSignature(img, sx, sy, sw, sh, flipH = false) {
+          const size = 48;
+          const canvas = document.createElement("canvas");
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext("2d");
+          if (flipH) {
+            ctx.translate(size, 0);
+            ctx.scale(-1, 1);
+          }
+          ctx.drawImage(img, sx, sy, sw, sh, 0, 0, size, size);
+          const px = ctx.getImageData(0, 0, size, size).data;
+          const gray = new Float32Array(size * size);
+          for (let i = 0; i < size * size; i++) {
+            gray[i] = 0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2];
+          }
+          // Smooth high-res sensor sharpness with a 3x3 box blur so DSLR and webcam textures align
+          const blur = new Float32Array(size * size);
+          for (let y = 0; y < size; y++) {
+            for (let x = 0; x < size; x++) {
+              let acc = 0;
+              let cnt = 0;
+              for (let ky = -1; ky <= 1; ky++) {
+                const yy = y + ky;
+                if (yy < 0 || yy >= size) continue;
+                for (let kx = -1; kx <= 1; kx++) {
+                  const xx = x + kx;
+                  if (xx < 0 || xx >= size) continue;
+                  acc += gray[yy * size + xx];
+                  cnt += 1;
+                }
+              }
+              blur[y * size + x] = acc / cnt;
+            }
+          }
+          // 16x16 smoothed grayscale appearance vector
+          const small16 = new Float32Array(256);
+          for (let gy = 0; gy < 16; gy++) {
+            for (let gx = 0; gx < 16; gx++) {
+              let s = 0;
+              for (let dy = 0; dy < 3; dy++) {
+                for (let dx = 0; dx < 3; dx++) s += blur[(gy * 3 + dy) * size + (gx * 3 + dx)];
+              }
+              small16[gy * 16 + gx] = s / 9;
+            }
+          }
+          const grayVec = this._normalizeVec(small16, 5.0);
+          if (!grayVec) return null;
+
+          // 4x4 grid of 16-bin 4-neighbor Local Binary Pattern (LBP) histograms for shift & exposure invariance
+          const allHist = new Float32Array(256);
+          for (let by = 0; by < 4; by++) {
+            for (let bx = 0; bx < 4; bx++) {
+              const block = new Float32Array(16);
+              const y0 = by * 12 + 1;
+              const x0 = bx * 12 + 1;
+              for (let yy = y0; yy < y0 + 10; yy++) {
+                for (let xx = x0; xx < x0 + 10; xx++) {
+                  const c = blur[yy * size + xx];
+                  const code =
+                    (blur[(yy - 1) * size + xx] >= c ? 1 : 0) |
+                    (blur[yy * size + (xx + 1)] >= c ? 2 : 0) |
+                    (blur[(yy + 1) * size + xx] >= c ? 4 : 0) |
+                    (blur[yy * size + (xx - 1)] >= c ? 8 : 0);
+                  block[code] += 1;
+                }
+              }
+              let bSq = 0;
+              for (let k = 0; k < 16; k++) bSq += block[k] * block[k];
+              const bNorm = Math.sqrt(bSq) + 1e-6;
+              const offset = (by * 4 + bx) * 16;
+              for (let k = 0; k < 16; k++) allHist[offset + k] = block[k] / bNorm;
+            }
+          }
+          const histVec = this._normalizeVec(allHist, 0) || grayVec;
+          return { g: grayVec, e: histVec };
+        },
+        async _detectFaceBox(img) {
+          if (typeof window.FaceDetector === "function") {
+            try {
+              const fd = new window.FaceDetector({ fastMode: true, maxDetectedFaces: 2 });
+              const faces = await fd.detect(img);
+              if (faces && faces.length > 0) {
+                const best = faces.sort((a, b) => (b.boundingBox.width * b.boundingBox.height) - (a.boundingBox.width * a.boundingBox.height))[0];
+                const b = best.boundingBox;
+                const pad = Math.min(b.width, b.height) * 0.06;
+                return {
+                  x: Math.max(0, b.x + pad),
+                  y: Math.max(0, b.y + pad),
+                  w: Math.max(10, b.width - pad * 2),
+                  h: Math.max(10, b.height - pad * 2),
+                };
+              }
+            } catch (_) {}
+          }
+          return null;
+        },
+        async extractPortraitSignatures(dataUrl) {
+          const img = await this._loadImage(dataUrl);
+          if (!img) return [];
+          const w = img.width;
+          const h = img.height;
+          const minDim = Math.min(w, h);
+          const crops = [];
+
+          const faceBox = await this._detectFaceBox(img);
+          if (faceBox) {
+            crops.push([faceBox.x, faceBox.y, faceBox.w, faceBox.h, false]);
+            crops.push([faceBox.x, faceBox.y, faceBox.w, faceBox.h, true]);
+          } else {
+            // Multi-crop & mirror bank covers upper-frame DSLR portraits, standard portraits, and tight headshots
+            const specs = [
+              [0.52, -0.18],
+              [0.52, -0.05],
+              [0.64, -0.14],
+              [0.76, 0.0],
+              [0.92, 0.0],
+            ];
+            for (const [sc, dy] of specs) {
+              const s = minDim * sc;
+              const x = (w - s) / 2;
+              const y = Math.max(0, Math.min(h - s, (h - s) / 2 + h * dy));
+              crops.push([x, y, s, s, false]);
+              crops.push([x, y, s, s, true]);
+            }
+          }
+          const sigs = [];
+          for (const [sx, sy, sw, sh, flip] of crops) {
+            const sig = this._extractCropSignature(img, sx, sy, sw, sh, flip);
+            if (sig) sigs.push(sig);
+          }
+          return sigs;
+        },
+        async extractProbeSignatures(dataUrl) {
+          const img = await this._loadImage(dataUrl);
+          if (!img) return [];
+          const w = img.width;
+          const h = img.height;
+          const minDim = Math.min(w, h);
+          const crops = [];
+          const faceBox = await this._detectFaceBox(img);
+          if (faceBox) {
+            crops.push([faceBox.x, faceBox.y, faceBox.w, faceBox.h, false]);
+            crops.push([faceBox.x, faceBox.y, faceBox.w, faceBox.h, true]);
+          } else {
+            for (const [sc, dy] of [[0.56, -0.05], [0.68, 0.0], [0.86, 0.0]]) {
+              const s = minDim * sc;
+              const x = (w - s) / 2;
+              const y = Math.max(0, Math.min(h - s, (h - s) / 2 + h * dy));
+              crops.push([x, y, s, s, false]);
+            }
+          }
+          const sigs = [];
+          for (const [sx, sy, sw, sh, flip] of crops) {
+            const sig = this._extractCropSignature(img, sx, sy, sw, sh, flip);
+            if (sig) sigs.push(sig);
+          }
+          return sigs;
         },
         cosineSimilarity(a, b) {
           if (!a || !b || a.length !== b.length) return -1;
@@ -1711,32 +1855,48 @@
           for (let i = 0; i < a.length; i++) dot += a[i] * b[i];
           return dot;
         },
+        compareSignatures(sigA, sigB) {
+          const gSim = this.cosineSimilarity(sigA.g, sigB.g);
+          const eSim = this.cosineSimilarity(sigA.e, sigB.e);
+          return 0.58 * gSim + 0.42 * eSim;
+        },
         async matchCameraFrame(imageDataUrl) {
           const students = readLS(LS_KEYS.students, []);
           if (!students.length) {
             return { status: "untrained", message: "No registered students yet. Ask a teacher to register students first.", student: null };
           }
-          const probe = await this.extractFaceSignature(imageDataUrl);
-          if (!probe) {
+          const probes = await this.extractProbeSignatures(imageDataUrl);
+          if (!probes.length) {
             return { status: "no_face", message: "Blank or low-contrast camera frame. Look clearly at the camera in good lighting.", student: null };
           }
           let bestStu = null;
           let bestSim = -1;
+          let updatedCache = false;
+
           for (const stu of students) {
-            let sig = stu.face_signature;
-            if (!sig && stu.photo_data_url) {
-              sig = await this.extractFaceSignature(stu.photo_data_url);
-              if (sig) stu.face_signature = sig;
+            let sigs = Array.isArray(stu.face_signatures) && stu.face_signatures.length ? stu.face_signatures : null;
+            if (!sigs && stu.photo_data_url) {
+              sigs = await this.extractPortraitSignatures(stu.photo_data_url);
+              if (sigs.length) { stu.face_signatures = sigs; updatedCache = true; }
             }
-            if (!sig) continue;
-            const sim = this.cosineSimilarity(probe, sig);
-            if (sim > bestSim) { bestSim = sim; bestStu = stu; }
+            if (!sigs || !sigs.length) continue;
+
+            let stuBest = -1;
+            for (const pSig of probes) {
+              for (const sSig of sigs) {
+                if (Array.isArray(sSig) || !sSig.g || sSig.g.length !== pSig.g.length) continue;
+                const sim = this.compareSignatures(pSig, sSig);
+                if (sim > stuBest) stuBest = sim;
+              }
+            }
+            if (stuBest > bestSim) { bestSim = stuBest; bestStu = stu; }
           }
-          writeLS(LS_KEYS.students, students);
-          if (!bestStu || bestSim < 0.55) {
+          if (updatedCache) writeLS(LS_KEYS.students, students);
+
+          if (!bestStu || bestSim < 0.855) {
             return { status: "unknown", message: "Unknown Face", student: null, similarity: Number(bestSim.toFixed(2)) };
           }
-          if (bestSim < 0.72) {
+          if (bestSim < 0.875) {
             return { status: "uncertain", message: "Unable to verify face automatically. Please ask your teacher to verify manually.", student: bestStu, similarity: Number(bestSim.toFixed(2)) };
           }
           return { status: "recognized", message: "Face Matched", student: bestStu, similarity: Number(bestSim.toFixed(2)) };
@@ -2020,8 +2180,8 @@
 
         getDashboard: () => (state.backendMode === "static" ? Promise.resolve(StaticBackend.getDashboard()) : ApiClient.request("/api/dashboard")),
         getStudents: (params = {}) => (state.backendMode === "static" ? Promise.resolve(StaticBackend.getStudents(params)) : ApiClient.request(`/api/students?${new URLSearchParams(params).toString()}`)),
-        registerStudent: (p) => (state.backendMode === "static" ? Promise.resolve(StaticBackend.registerStudent(p)) : ApiClient.request("/api/students", { method: "POST", body: JSON.stringify(p) })),
-        updateStudent: (id, p) => (state.backendMode === "static" ? Promise.resolve(StaticBackend.updateStudent(id, p)) : ApiClient.request(`/api/students/${id}`, { method: "PUT", body: JSON.stringify(p) })),
+        registerStudent: (p) => (state.backendMode === "static" ? StaticBackend.registerStudent(p) : ApiClient.request("/api/students", { method: "POST", body: JSON.stringify(p) })),
+        updateStudent: (id, p) => (state.backendMode === "static" ? StaticBackend.updateStudent(id, p) : ApiClient.request(`/api/students/${id}`, { method: "PUT", body: JSON.stringify(p) })),
         deleteStudent: (id) => (state.backendMode === "static" ? Promise.resolve(StaticBackend.deleteStudent(id)) : ApiClient.request(`/api/students/${id}`, { method: "DELETE" })),
 
         verifyFace: (p) => (state.backendMode === "static" ? StaticBackend.verifyFace(p) : ApiClient.request("/api/attendance/verify-face", { method: "POST", body: JSON.stringify(p) })),
@@ -2059,6 +2219,40 @@
         }
         const stuBox = document.getElementById("stu-att-static-box");
         if (stuBox) stuBox.classList.toggle("hidden", state.backendMode === "flask");
+      }
+      function fileToOptimizedDataUrl(file, maxDim = 960) {
+        return new Promise((resolve, reject) => {
+          if (!["image/jpeg", "image/png"].includes(file.type)) {
+            reject(new Error(`${file.name} must be JPG or PNG.`));
+            return;
+          }
+          if (file.size > 12 * 1024 * 1024) {
+            reject(new Error(`${file.name} exceeds the 12 MB limit.`));
+            return;
+          }
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            const img = new Image();
+            img.onload = () => {
+              let w = img.width;
+              let h = img.height;
+              if (Math.max(w, h) > maxDim) {
+                const scale = maxDim / Math.max(w, h);
+                w = Math.max(1, Math.round(w * scale));
+                h = Math.max(1, Math.round(h * scale));
+              }
+              const canvas = document.createElement("canvas");
+              canvas.width = w;
+              canvas.height = h;
+              canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+              resolve(canvas.toDataURL("image/jpeg", 0.88));
+            };
+            img.onerror = () => reject(new Error(`Could not decode ${file.name}.`));
+            img.src = ev.target.result;
+          };
+          reader.onerror = () => reject(new Error(`Failed to read ${file.name}.`));
+          reader.readAsDataURL(file);
+        });
       }
       function esc(str) {
         return String(str ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -2379,12 +2573,15 @@
         submitStudentCheckInFrame(canvas.toDataURL("image/jpeg", 0.9));
       });
 
-      document.getElementById("stu-att-file-input").addEventListener("change", (e) => {
+      document.getElementById("stu-att-file-input").addEventListener("change", async (e) => {
         const file = e.target.files[0];
         if (!file) return;
-        const reader = new FileReader();
-        reader.onload = (ev) => submitStudentCheckInFrame(ev.target.result);
-        reader.readAsDataURL(file);
+        try {
+          const dataUrl = await fileToOptimizedDataUrl(file, 960);
+          await submitStudentCheckInFrame(dataUrl);
+        } catch (err) {
+          showToast("Photo Error", err.message, "danger");
+        }
         e.target.value = "";
       });
       document.getElementById("arch-login-btn").addEventListener("click", () => openAuthScreen());
@@ -2642,26 +2839,19 @@
       });
       document.getElementById("reg-retake-btn").addEventListener("click", () => { state.regPhotos = []; renderRegPhotoGallery(); });
 
-      document.getElementById("reg-upload-input").addEventListener("change", (e) => {
-        Array.from(e.target.files || []).forEach((file) => {
-          if (state.regPhotos.length >= 5) return;
-          if (!["image/jpeg", "image/png"].includes(file.type)) {
-            showToast("Invalid Format", `${file.name} must be JPG or PNG.`, "danger");
-            return;
-          }
-          if (file.size > 5 * 1024 * 1024) {
-            showToast("File Too Large", `${file.name} exceeds 5 MB.`, "danger");
-            return;
-          }
-          const reader = new FileReader();
-          reader.onload = (ev) => {
+      document.getElementById("reg-upload-input").addEventListener("change", async (e) => {
+        for (const file of Array.from(e.target.files || [])) {
+          if (state.regPhotos.length >= 5) break;
+          try {
+            const optimized = await fileToOptimizedDataUrl(file, 960);
             if (state.regPhotos.length < 5) {
-              state.regPhotos.push(ev.target.result);
+              state.regPhotos.push(optimized);
               renderRegPhotoGallery();
             }
-          };
-          reader.readAsDataURL(file);
-        });
+          } catch (err) {
+            showToast("Upload Error", err.message, "danger");
+          }
+        }
         e.target.value = "";
       });
 
