@@ -730,13 +730,9 @@
             </div>
 
             <div id="stu-att-static-box" class="hidden" style="margin-bottom:12px;">
-              <div class="alert alert-info" style="margin-bottom:10px;font-size:0.8rem;">
+              <div class="alert alert-info" style="margin-bottom:0;font-size:0.8rem;">
                 <i data-lucide="info" style="width:16px;flex-shrink:0;margin-top:2px;"></i>
-                <div><strong>Static Host Mode:</strong> Python OpenCV LBPH requires the Flask server. Capture your photo and enter your Roll Number below to log attendance in this browser.</div>
-              </div>
-              <div class="form-group" style="margin-bottom:0;">
-                <label class="form-label" for="stu-att-roll-input">Your Registered Roll Number <span class="req">*</span></label>
-                <input class="form-control" id="stu-att-roll-input" type="text" placeholder="e.g. 101" />
+                <div><strong>Static Host Mode:</strong> Camera check-in compares your face image against enrolled student photos in this browser (connect Flask in Settings for full OpenCV LBPH).</div>
               </div>
             </div>
 
@@ -1071,13 +1067,9 @@
               </div>
               <div class="card-body">
                 <div id="stu-att-static-box" class="hidden" style="margin-bottom:12px;">
-              <div class="alert alert-info" style="margin-bottom:10px;font-size:0.8rem;">
+              <div class="alert alert-info" style="margin-bottom:0;font-size:0.8rem;">
                 <i data-lucide="info" style="width:16px;flex-shrink:0;margin-top:2px;"></i>
-                <div><strong>Static Host Mode:</strong> Python OpenCV LBPH requires the Flask server. Capture your photo and enter your Roll Number below to log attendance in this browser.</div>
-              </div>
-              <div class="form-group" style="margin-bottom:0;">
-                <label class="form-label" for="stu-att-roll-input">Your Registered Roll Number <span class="req">*</span></label>
-                <input class="form-control" id="stu-att-roll-input" type="text" placeholder="e.g. 101" />
+                <div><strong>Static Host Mode:</strong> Camera check-in compares your face image against enrolled student photos in this browser (connect Flask in Settings for full OpenCV LBPH).</div>
               </div>
             </div>
 
@@ -1154,13 +1146,9 @@
               </div>
               <div class="card-body">
                 <div id="stu-att-static-box" class="hidden" style="margin-bottom:12px;">
-              <div class="alert alert-info" style="margin-bottom:10px;font-size:0.8rem;">
+              <div class="alert alert-info" style="margin-bottom:0;font-size:0.8rem;">
                 <i data-lucide="info" style="width:16px;flex-shrink:0;margin-top:2px;"></i>
-                <div><strong>Static Host Mode:</strong> Python OpenCV LBPH requires the Flask server. Capture your photo and enter your Roll Number below to log attendance in this browser.</div>
-              </div>
-              <div class="form-group" style="margin-bottom:0;">
-                <label class="form-label" for="stu-att-roll-input">Your Registered Roll Number <span class="req">*</span></label>
-                <input class="form-control" id="stu-att-roll-input" type="text" placeholder="e.g. 101" />
+                <div><strong>Static Host Mode:</strong> Camera check-in compares your face image against enrolled student photos in this browser (connect Flask in Settings for full OpenCV LBPH).</div>
               </div>
             </div>
 
@@ -1666,6 +1654,7 @@
             guardian_name: (p.guardian_name || "").trim(),
             contact_number: (p.contact_number || "").trim(),
             photo_data_url: p.photo || students[idx].photo_data_url,
+            face_signature: p.photo ? null : students[idx].face_signature,
           };
           writeLS(LS_KEYS.students, students);
           return { student: serializeStaticStudent(students[idx]) };
@@ -1676,25 +1665,126 @@
           writeLS(LS_KEYS.attendance, readLS(LS_KEYS.attendance, []).filter((a) => a.student_id !== id));
           return { ok: true };
         },
-        verifyFace(p) {
-          this.requireSession();
-          return {
-            status: "uncertain",
-            message: "Static Host Mode cannot run OpenCV LBPH. Use Manual Teacher Verification or connect a Flask Backend URL in Settings.",
-            student: readLS(LS_KEYS.students, [])[0] ? serializeStaticStudent(readLS(LS_KEYS.students, [])[0]) : null,
-            record: null,
-          };
+        async extractFaceSignature(dataUrl) {
+          if (!dataUrl) return null;
+          return new Promise((resolve) => {
+            const img = new Image();
+            img.onload = () => {
+              const size = 32;
+              const canvas = document.createElement("canvas");
+              canvas.width = size;
+              canvas.height = size;
+              const ctx = canvas.getContext("2d");
+              const cropW = img.width * 0.65;
+              const cropH = img.height * 0.65;
+              const sx = (img.width - cropW) / 2;
+              const sy = (img.height - cropH) / 2;
+              ctx.drawImage(img, sx, sy, cropW, cropH, 0, 0, size, size);
+              const px = ctx.getImageData(0, 0, size, size).data;
+              const gray = new Float32Array(size * size);
+              let sum = 0;
+              for (let i = 0; i < size * size; i++) {
+                const g = 0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2];
+                gray[i] = g;
+                sum += g;
+              }
+              const mean = sum / gray.length;
+              let sqSum = 0;
+              for (let i = 0; i < gray.length; i++) {
+                const d = gray[i] - mean;
+                sqSum += d * d;
+              }
+              const std = Math.sqrt(sqSum / gray.length);
+              if (std < 6) { resolve(null); return; }
+              const norm = Math.sqrt(sqSum) || 1;
+              const vec = new Array(gray.length);
+              for (let i = 0; i < gray.length; i++) vec[i] = Number(((gray[i] - mean) / norm).toFixed(5));
+              resolve(vec);
+            };
+            img.onerror = () => resolve(null);
+            img.src = dataUrl;
+          });
         },
-        studentGiveAttendance(p) {
-          const roll = (p.roll_number || "").trim();
-          if (!roll) {
-            return { status: "no_face", message: "Enter your Roll Number in Static Host Mode (or connect Flask backend for automated OpenCV recognition).", student: null, record: null };
-          }
+        cosineSimilarity(a, b) {
+          if (!a || !b || a.length !== b.length) return -1;
+          let dot = 0;
+          for (let i = 0; i < a.length; i++) dot += a[i] * b[i];
+          return dot;
+        },
+        async matchCameraFrame(imageDataUrl) {
           const students = readLS(LS_KEYS.students, []);
-          const stu = students.find((s) => s.roll_number.toLowerCase() === roll.toLowerCase());
-          if (!stu) {
-            return { status: "unknown", message: `No registered student found with Roll Number '${roll}'.`, student: null, record: null };
+          if (!students.length) {
+            return { status: "untrained", message: "No registered students yet. Ask a teacher to register students first.", student: null };
           }
+          const probe = await this.extractFaceSignature(imageDataUrl);
+          if (!probe) {
+            return { status: "no_face", message: "Blank or low-contrast camera frame. Look clearly at the camera in good lighting.", student: null };
+          }
+          let bestStu = null;
+          let bestSim = -1;
+          for (const stu of students) {
+            let sig = stu.face_signature;
+            if (!sig && stu.photo_data_url) {
+              sig = await this.extractFaceSignature(stu.photo_data_url);
+              if (sig) stu.face_signature = sig;
+            }
+            if (!sig) continue;
+            const sim = this.cosineSimilarity(probe, sig);
+            if (sim > bestSim) { bestSim = sim; bestStu = stu; }
+          }
+          writeLS(LS_KEYS.students, students);
+          if (!bestStu || bestSim < 0.55) {
+            return { status: "unknown", message: "Unknown Face", student: null, similarity: Number(bestSim.toFixed(2)) };
+          }
+          if (bestSim < 0.72) {
+            return { status: "uncertain", message: "Unable to verify face automatically. Please ask your teacher to verify manually.", student: bestStu, similarity: Number(bestSim.toFixed(2)) };
+          }
+          return { status: "recognized", message: "Face Matched", student: bestStu, similarity: Number(bestSim.toFixed(2)) };
+        },
+        async verifyFace(p) {
+          this.requireSession();
+          const match = await this.matchCameraFrame(p.image);
+          if (match.status !== "recognized") {
+            return {
+              status: match.status,
+              message: match.message,
+              distance: match.similarity !== undefined ? `${Math.round(match.similarity * 100)}% match` : null,
+              student: match.student ? serializeStaticStudent(match.student) : null,
+              record: null,
+            };
+          }
+          const stu = match.student;
+          const sessionName = p.session_name || this.getSettingsObj().default_session || "Morning";
+          const today = todayISO();
+          const attendance = readLS(LS_KEYS.attendance, []);
+          const existing = attendance.find((a) => a.student_id === stu.student_id && a.attendance_date === today && a.session_name === sessionName);
+          if (existing) {
+            return { status: "already_marked", message: "Attendance Already Recorded", distance: `${Math.round(match.similarity * 100)}% match`, student: serializeStaticStudent(stu), record: existing };
+          }
+          const rec = {
+            attendance_id: Date.now(),
+            student_id: stu.student_id,
+            attendance_date: today,
+            attendance_time: new Date().toTimeString().slice(0, 8),
+            status: "Present",
+            attendance_method: "AI",
+            session_name: sessionName,
+          };
+          attendance.unshift(rec);
+          writeLS(LS_KEYS.attendance, attendance);
+          return { status: "success", message: "Attendance Marked Successfully", distance: `${Math.round(match.similarity * 100)}% match`, student: serializeStaticStudent(stu), record: rec };
+        },
+        async studentGiveAttendance(p) {
+          const match = await this.matchCameraFrame(p.image);
+          if (match.status !== "recognized") {
+            return {
+              status: match.status,
+              message: match.message,
+              student: null,
+              record: null,
+            };
+          }
+          const stu = match.student;
           const sessionName = p.session_name || this.getSettingsObj().default_session || "Morning";
           const today = todayISO();
           const attendance = readLS(LS_KEYS.attendance, []);
@@ -1713,7 +1803,7 @@
             attendance_date: today,
             attendance_time: new Date().toTimeString().slice(0, 8),
             status: "Present",
-            attendance_method: "Manual",
+            attendance_method: "AI",
             session_name: sessionName,
           };
           attendance.unshift(rec);
@@ -1934,8 +2024,8 @@
         updateStudent: (id, p) => (state.backendMode === "static" ? Promise.resolve(StaticBackend.updateStudent(id, p)) : ApiClient.request(`/api/students/${id}`, { method: "PUT", body: JSON.stringify(p) })),
         deleteStudent: (id) => (state.backendMode === "static" ? Promise.resolve(StaticBackend.deleteStudent(id)) : ApiClient.request(`/api/students/${id}`, { method: "DELETE" })),
 
-        verifyFace: (p) => (state.backendMode === "static" ? Promise.resolve(StaticBackend.verifyFace(p)) : ApiClient.request("/api/attendance/verify-face", { method: "POST", body: JSON.stringify(p) })),
-        studentGiveAttendance: (p) => (state.backendMode === "static" ? Promise.resolve(StaticBackend.studentGiveAttendance(p)) : ApiClient.request("/api/student-attendance/mark", { method: "POST", body: JSON.stringify(p) })),
+        verifyFace: (p) => (state.backendMode === "static" ? StaticBackend.verifyFace(p) : ApiClient.request("/api/attendance/verify-face", { method: "POST", body: JSON.stringify(p) })),
+        studentGiveAttendance: (p) => (state.backendMode === "static" ? StaticBackend.studentGiveAttendance(p) : ApiClient.request("/api/student-attendance/mark", { method: "POST", body: JSON.stringify(p) })),
         studentKioskConfig: () => (state.backendMode === "static" ? Promise.resolve({ default_session: StaticBackend.getSettingsObj().default_session }) : ApiClient.request("/api/student-attendance/config")),
         markManual: (p) => (state.backendMode === "static" ? Promise.resolve(StaticBackend.markManual(p)) : ApiClient.request("/api/attendance/manual", { method: "POST", body: JSON.stringify(p) })),
         getAttendance: (params = {}) => (state.backendMode === "static" ? Promise.resolve(StaticBackend.getAttendance(params)) : ApiClient.request(`/api/attendance?${new URLSearchParams(params).toString()}`)),
@@ -2216,14 +2306,12 @@
       async function submitStudentCheckInFrame(dataUrl) {
         const btn = document.getElementById("stu-att-verify-btn");
         const sessionName = document.getElementById("stu-att-session").value;
-        const rollNumber = (document.getElementById("stu-att-roll-input")?.value || "").trim();
         btn.disabled = true;
         btn.innerHTML = `<span class="spinner"></span> Checking Face...`;
         try {
           const res = await ApiClient.studentGiveAttendance({
             image: dataUrl,
             session_name: sessionName,
-            roll_number: rollNumber,
           });
           if (res.status === "success") {
             displayStudentKioskResult({
@@ -2280,10 +2368,6 @@
 
       document.getElementById("stu-att-verify-btn").addEventListener("click", () => {
         if (!state.streams.stuAtt) {
-          if (state.backendMode === "static") {
-            submitStudentCheckInFrame("");
-            return;
-          }
           showToast("Camera Off", "Tap Start Camera (or Take Photo / Upload Image) first.", "warning");
           return;
         }
