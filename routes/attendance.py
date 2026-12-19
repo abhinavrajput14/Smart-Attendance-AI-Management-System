@@ -132,7 +132,11 @@ def student_give_attendance():
     msg = result["message"]
     if result["status"] == "already_marked":
         msg = "Your attendance has already been marked."
-    elif result["status"] in ("unknown", "no_face", "untrained"):
+    elif result["status"] == "untrained":
+        msg = "No registered students found in central database yet. Please contact your teacher."
+    elif result["status"] == "no_face":
+        msg = "Face Not Recognized. Please try again." if expected_student_id is not None else "No face detected in photo. Look clearly at the camera and try again."
+    elif result["status"] == "unknown":
         msg = "Face Not Recognized. Please try again."
     elif result["status"] == "uncertain":
         msg = (
