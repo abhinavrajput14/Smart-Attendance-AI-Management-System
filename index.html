@@ -1627,7 +1627,7 @@
             photo_count: p.photos.length,
             photo_data_url: thumbUrl || p.photos[0],
             face_signatures: sigs.slice(0, 14),
-            cv_v: 5,
+            cv_v: 6,
             registration_date: todayISO(),
           };
           students.unshift(created);
@@ -1659,7 +1659,7 @@
             newSigs = newSigs.slice(0, 14);
             thumbUrl = (await this._compactThumbnailDataUrl(p.photo, 320)) || p.photo;
             photoCount = 1;
-            cvV = 5;
+            cvV = 6;
           }
           students[idx] = {
             ...students[idx],
@@ -1727,6 +1727,7 @@
           return out;
         },
         _landmarkerPromise: null,
+        _sfacePromise: null,
         async _getLandmarker() {
           if (this._landmarkerPromise) return this._landmarkerPromise;
           this._landmarkerPromise = (async () => {
@@ -1742,7 +1743,7 @@
                     delegate: "CPU",
                   },
                   runningMode: "IMAGE",
-                  numFaces: 2,
+                  numFaces: 4,
                   minFaceDetectionConfidence: 0.45,
                   minFacePresenceConfidence: 0.45,
                 });
@@ -1754,6 +1755,138 @@
             }
           })();
           return this._landmarkerPromise;
+        },
+        async _getSFaceSession() {
+          if (this._sfacePromise) return this._sfacePromise;
+          this._sfacePromise = (async () => {
+            try {
+              if (typeof window.ort === "undefined") {
+                await new Promise((resolve, reject) => {
+                  const s = document.createElement("script");
+                  s.src = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js";
+                  s.onload = resolve;
+                  s.onerror = reject;
+                  document.head.appendChild(s);
+                });
+              }
+              window.ort.env.wasm.wasmPaths = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/";
+              window.ort.env.wasm.numThreads = 1;
+
+              const modelUrl = "https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models/face_recognition_sface/face_recognition_sface_2021dec.onnx";
+              let modelBuf = null;
+              if ("caches" in window) {
+                try {
+                  const cache = await caches.open("sap-cv-models-v1");
+                  const cached = await cache.match(modelUrl);
+                  if (cached) {
+                    modelBuf = await cached.arrayBuffer();
+                  } else {
+                    if (typeof showToast === "function") showToast("Loading Neural AI Model", "Downloading SFace 128-D face recognizer once for high accuracy...", "info");
+                    const resp = await fetch(modelUrl, { mode: "cors" });
+                    if (resp.ok) {
+                      const clone = resp.clone();
+                      modelBuf = await resp.arrayBuffer();
+                      cache.put(modelUrl, clone).catch(() => {});
+                    }
+                  }
+                } catch (_) {}
+              }
+              if (!modelBuf) {
+                const resp = await fetch(modelUrl, { mode: "cors" });
+                if (!resp.ok) return null;
+                modelBuf = await resp.arrayBuffer();
+              }
+              return await window.ort.InferenceSession.create(new Uint8Array(modelBuf), { executionProviders: ["wasm"] });
+            } catch (_) {
+              return null;
+            }
+          })();
+          return this._sfacePromise;
+        },
+        async _extractSFaceEmbeddings(imgEl, lm) {
+          const session = await this._getSFaceSession();
+          if (!session || typeof window.ort === "undefined") return [];
+          const W = imgEl.width;
+          const H = imgEl.height;
+          let le = [((lm[33].x + lm[133].x) / 2) * W, ((lm[33].y + lm[133].y) / 2) * H];
+          let re = [((lm[362].x + lm[263].x) / 2) * W, ((lm[362].y + lm[263].y) / 2) * H];
+          const nose = [lm[1].x * W, lm[1].y * H];
+          let lmth = [lm[61].x * W, lm[61].y * H];
+          let rmth = [lm[291].x * W, lm[291].y * H];
+          if (le[0] > re[0]) {
+            const tE = le; le = re; re = tE;
+            const tM = lmth; lmth = rmth; rmth = tM;
+          }
+          const src5 = [le, re, nose, lmth, rmth];
+          const dst5 = [
+            [38.2946, 51.6963],
+            [73.5318, 51.5014],
+            [56.0252, 71.7366],
+            [41.5493, 92.3655],
+            [70.7299, 92.2041],
+          ];
+          let sxm = 0, sym = 0, dxm = 0, dym = 0;
+          for (let i = 0; i < 5; i++) {
+            sxm += src5[i][0]; sym += src5[i][1];
+            dxm += dst5[i][0]; dym += dst5[i][1];
+          }
+          sxm /= 5; sym /= 5; dxm /= 5; dym /= 5;
+          let denom = 0, numA = 0, numB = 0;
+          for (let i = 0; i < 5; i++) {
+            const sx = src5[i][0] - sxm;
+            const sy = src5[i][1] - sym;
+            const dx = dst5[i][0] - dxm;
+            const dy = dst5[i][1] - dym;
+            denom += sx * sx + sy * sy;
+            numA += dx * sx + dy * sy;
+            numB += dy * sx - dx * sy;
+          }
+          if (denom < 1e-4) return [];
+          const a = numA / denom;
+          const b = numB / denom;
+          const tx = dxm - (a * sxm - b * sym);
+          const ty = dym - (b * sxm + a * sym);
+
+          const alCanvas = document.createElement("canvas");
+          alCanvas.width = 112;
+          alCanvas.height = 112;
+          const actx = alCanvas.getContext("2d");
+          actx.setTransform(a, b, -b, a, tx, ty);
+          actx.drawImage(imgEl, 0, 0);
+
+          const mirCanvas = document.createElement("canvas");
+          mirCanvas.width = 112;
+          mirCanvas.height = 112;
+          const mctx = mirCanvas.getContext("2d");
+          mctx.translate(112, 0);
+          mctx.scale(-1, 1);
+          mctx.drawImage(alCanvas, 0, 0);
+
+          const outVecs = [];
+          for (const cv of [alCanvas, mirCanvas]) {
+            const px = cv.getContext("2d").getImageData(0, 0, 112, 112).data;
+            const nchw = new Float32Array(3 * 112 * 112);
+            const plane = 112 * 112;
+            for (let i = 0; i < plane; i++) {
+              nchw[i] = px[i * 4];
+              nchw[plane + i] = px[i * 4 + 1];
+              nchw[2 * plane + i] = px[i * 4 + 2];
+            }
+            const inputName = (session.inputNames && session.inputNames[0]) || "data";
+            const feeds = {};
+            feeds[inputName] = new window.ort.Tensor("float32", nchw, [1, 3, 112, 112]);
+            const res = await session.run(feeds);
+            const rawEmb = (res.fc1 || res[Object.keys(res)[0]]).data;
+            let sq = 0;
+            for (let k = 0; k < rawEmb.length; k++) sq += rawEmb[k] * rawEmb[k];
+            const norm = Math.sqrt(sq);
+            if (norm > 1e-6) {
+              const vec = new Array(rawEmb.length);
+              for (let k = 0; k < rawEmb.length; k++) vec[k] = Number((rawEmb[k] / norm).toFixed(4));
+              outVecs.push(vec);
+            }
+          }
+          return outVecs;
         },
         _extractCanvasToSignature(canvas) {
           const size = 48;
@@ -2234,24 +2367,30 @@
           const h = img.height;
           const sigs = [];
 
-          // 1) MediaPipe 478-Landmark Face Detection + Affine Eye-Alignment (when CDN loaded)
+          // 1) MediaPipe 478-Landmark + SFace 128-D Deep Neural Embedding (ignores shirts, caps, backgrounds)
           const lmDetector = await this._getLandmarker();
           if (lmDetector) {
             try {
-              const res = lmDetector.detect(img);
-              if (res && res.faceLandmarks) {
-                if (res.faceLandmarks.length === 0) {
-                  throw new Error("No clear face detected in the uploaded photograph. Use clear front lighting.");
-                }
-                if (res.faceLandmarks.length > 1) {
-                  throw new Error(`Multiple faces detected (${res.faceLandmarks.length}). Only the registering student should be in frame.`);
-                }
-                const lm = res.faceLandmarks[0];
-                for (const sc of [0.94, 1.0, 1.08]) {
-                  for (const fl of [false, true]) {
-                    const s = this._extractLandmarkSignature(img, lm, fl, sc);
-                    if (s) sigs.push(s);
-                  }
+              const det = this._detectLandmarksOriented(lmDetector, img, true);
+              if (!det.landmarks || det.landmarks.length === 0) {
+                throw new Error("No clear face detected in the uploaded photograph. Use clear front lighting.");
+              }
+              let maxSpan = -1;
+              let bestLm = det.landmarks[0];
+              for (const cand of det.landmarks) {
+                const sp = Math.hypot(cand[263].x - cand[33].x, cand[263].y - cand[33].y);
+                if (sp > maxSpan) { maxSpan = sp; bestLm = cand; }
+              }
+              const fgFaces = det.landmarks.filter((cand) => Math.hypot(cand[263].x - cand[33].x, cand[263].y - cand[33].y) >= maxSpan * 0.42);
+              if (fgFaces.length > 1) {
+                throw new Error(`Multiple faces detected (${fgFaces.length}). Only the registering student should appear in foreground.`);
+              }
+              const sfaceEmbs = await this._extractSFaceEmbeddings(det.sourceEl, bestLm);
+              for (const sf of sfaceEmbs) sigs.push({ sface: sf });
+              for (const sc of [0.94, 1.0, 1.08]) {
+                for (const fl of [false, true]) {
+                  const s = this._extractLandmarkSignature(det.sourceEl, bestLm, fl, sc);
+                  if (s) sigs.push(s);
                 }
               }
             } catch (err) {
@@ -2301,6 +2440,9 @@
                     const span = Math.abs(cand[263].x - cand[33].x);
                     if (span > maxSpan) { maxSpan = span; bestLm = cand; }
                   }
+                }
+                for (const sf of await this._extractSFaceEmbeddings(det.sourceEl, bestLm)) {
+                  sigs.push({ sface: sf });
                 }
                 for (const fl of [false, true]) {
                   const s = this._extractLandmarkSignature(det.sourceEl, bestLm, fl, 1.0);
@@ -2369,36 +2511,53 @@
           if (!probes.length) {
             return { status: "no_face", message: "Blank or low-contrast camera frame. Look clearly at the camera in good lighting.", student: null };
           }
+          const probeSface = probes.filter((p) => Array.isArray(p.sface));
           let bestStu = null;
           let bestScore = -1;
-          let bestUsedGeo = false;
+          let bestMode = "fallback";
           let updatedCache = false;
 
           for (const stu of students) {
-            let sigs = stu.cv_v === 5 && Array.isArray(stu.face_signatures) && stu.face_signatures.length ? stu.face_signatures : null;
+            let sigs = stu.cv_v === 6 && Array.isArray(stu.face_signatures) && stu.face_signatures.length ? stu.face_signatures : null;
             if (!sigs && stu.photo_data_url) {
               try {
                 sigs = await this.extractPortraitSignatures(stu.photo_data_url);
-                if (sigs.length) { stu.face_signatures = sigs.slice(0, 14); stu.cv_v = 5; updatedCache = true; }
+                if (sigs.length) { stu.face_signatures = sigs.slice(0, 14); stu.cv_v = 6; updatedCache = true; }
               } catch (_) {}
             }
             if (!sigs || !sigs.length) continue;
 
+            const stuSface = sigs.filter((s) => Array.isArray(s.sface));
             let stuBest = -1;
-            let stuGeo = false;
-            for (const pSig of probes) {
-              for (const sSig of sigs) {
-                if (Array.isArray(sSig) || !sSig.g || sSig.g.length !== pSig.g.length) continue;
-                const { score, hasGeo } = this.compareSignatures(pSig, sSig);
-                if (score > stuBest) { stuBest = score; stuGeo = hasGeo; }
+            let stuMode = "fallback";
+            if (probeSface.length && stuSface.length) {
+              // Deep Neural 128-D SFace matching ONLY (never let lighting/pixel heuristics confuse classmates)
+              for (const p of probeSface) {
+                for (const s of stuSface) {
+                  const c = this.cosineSimilarity(p.sface, s.sface);
+                  if (c > stuBest) stuBest = c;
+                }
+              }
+              stuMode = "sface";
+            } else {
+              for (const pSig of probes) {
+                if (pSig.sface) continue;
+                for (const sSig of sigs) {
+                  if (sSig.sface || Array.isArray(sSig) || !sSig.g || sSig.g.length !== pSig.g.length) continue;
+                  const { score, hasGeo } = this.compareSignatures(pSig, sSig);
+                  if (score > stuBest) {
+                    stuBest = score;
+                    stuMode = hasGeo ? "geo" : "fallback";
+                  }
+                }
               }
             }
-            if (stuBest > bestScore) { bestScore = stuBest; bestStu = stu; bestUsedGeo = stuGeo; }
+            if (stuBest > bestScore) { bestScore = stuBest; bestStu = stu; bestMode = stuMode; }
           }
           if (updatedCache) writeLS(LS_KEYS.students, students);
 
-          const unkCut = bestUsedGeo ? 0.72 : 0.58;
-          const recCut = bestUsedGeo ? 0.79 : 0.66;
+          const unkCut = bestMode === "sface" ? 0.34 : bestMode === "geo" ? 0.72 : 0.58;
+          const recCut = bestMode === "sface" ? 0.40 : bestMode === "geo" ? 0.79 : 0.66;
           if (!bestStu || bestScore < unkCut) {
             return { status: "unknown", message: "Unknown Face", student: null, similarity: Number(bestScore.toFixed(2)) };
           }
