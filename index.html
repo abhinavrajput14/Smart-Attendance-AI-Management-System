@@ -314,7 +314,7 @@
     .form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 
     .camera-stage { position: relative; background: #0B1120; border-radius: var(--radius-md); overflow: hidden; aspect-ratio: 4 / 3; display: flex; align-items: center; justify-content: center; border: 1px solid #1F2937; }
-    .camera-stage video { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .camera-stage video { width: 100%; height: 100%; object-fit: cover; display: block; transform: scaleX(-1); }
     .camera-placeholder { text-align: center; color: #9CA3AF; padding: 24px; }
     .camera-overlay-guide { position: absolute; inset: 14% 24%; border: 2px dashed rgba(99,102,241,0.75); border-radius: 18px; pointer-events: none; }
 
@@ -1626,8 +1626,8 @@
             contact_number: (p.contact_number || "").trim(),
             photo_count: p.photos.length,
             photo_data_url: thumbUrl || p.photos[0],
-            face_signatures: sigs.slice(0, 12),
-            cv_v: 3,
+            face_signatures: sigs.slice(0, 14),
+            cv_v: 4,
             registration_date: todayISO(),
           };
           students.unshift(created);
@@ -1656,10 +1656,10 @@
           if (p.photo) {
             newSigs = await this.extractPortraitSignatures(p.photo);
             if (!newSigs.length) throw new Error("Replacement photo appears blank or low contrast.");
-            newSigs = newSigs.slice(0, 12);
+            newSigs = newSigs.slice(0, 14);
             thumbUrl = (await this._compactThumbnailDataUrl(p.photo, 320)) || p.photo;
             photoCount = 1;
-            cvV = 3;
+            cvV = 4;
           }
           students[idx] = {
             ...students[idx],
@@ -1882,7 +1882,8 @@
           };
           let L = mid(33, 133);
           let R = mid(362, 263);
-          if (L[0] > R[0]) { const tmp = L; L = R; R = tmp; }
+          const swapped = L[0] > R[0];
+          if (swapped) { const tmp = L; L = R; R = tmp; }
           const dx = R[0] - L[0];
           const dy = R[1] - L[1];
           const eyeDist = Math.hypot(dx, dy);
@@ -1892,18 +1893,26 @@
           const sinA = dy / eyeDist;
           const cx = (L[0] + R[0]) / 2;
           const cy = (L[1] + R[1]) / 2;
+          // Swap symmetrical L/R landmark pairs whenever visual orientation flips L<->R
+          const mirrorMap = {
+            33: 263, 263: 33, 133: 362, 362: 133, 98: 327, 327: 98,
+            70: 300, 300: 70, 105: 334, 334: 105, 107: 336, 336: 107,
+            61: 291, 291: 61, 234: 454, 454: 234, 172: 397, 397: 172,
+          };
+          const mapId = (id) => (swapped && mirrorMap[id] !== undefined ? mirrorMap[id] : id);
+
           const keyIds = [33, 133, 362, 263, 1, 168, 2, 98, 327, 70, 105, 107, 336, 334, 300, 61, 291, 0, 17, 234, 454, 152, 172, 397, 10];
           const raw = [];
           for (const idx of keyIds) {
-            const p = pt(idx);
+            const p = pt(mapId(idx));
             const rx = p[0] - cx;
             const ry = p[1] - cy;
             raw.push((rx * cosA + ry * sinA) / eyeDist);
             raw.push((-rx * sinA + ry * cosA) / eyeDist);
           }
           const distRatio = (i1, i2) => {
-            const p1 = pt(i1);
-            const p2 = pt(i2);
+            const p1 = pt(mapId(i1));
+            const p2 = pt(mapId(i2));
             return Math.hypot(p1[0] - p2[0], p1[1] - p2[1]) / eyeDist;
           };
           const pairs = [
@@ -1930,25 +1939,34 @@
           const eyeDist = Math.hypot(dx, dy);
           if (eyeDist < 6) return null;
 
+          // Step 1: Align upright FIRST around eye midpoint so head tilt never doubles on mirror
           const angle = Math.atan2(dy, dx);
           const size = 48;
           const desiredEyeDist = size * 0.38 * eyeScaleFactor;
           const sc = desiredEyeDist / eyeDist;
-          const canvas = document.createElement("canvas");
-          canvas.width = size;
-          canvas.height = size;
-          const ctx = canvas.getContext("2d");
-          if (flipH) {
-            ctx.translate(size, 0);
-            ctx.scale(-1, 1);
-          }
-          ctx.translate(size * 0.5, size * 0.36);
-          ctx.rotate(-angle);
-          ctx.scale(sc, sc);
-          ctx.translate(-(lx + rx) / 2, -(ly + ry) / 2);
-          ctx.drawImage(img, 0, 0);
+          const alignedCanvas = document.createElement("canvas");
+          alignedCanvas.width = size;
+          alignedCanvas.height = size;
+          const actx = alignedCanvas.getContext("2d");
+          actx.translate(size * 0.5, size * 0.36);
+          actx.rotate(-angle);
+          actx.scale(sc, sc);
+          actx.translate(-(lx + rx) / 2, -(ly + ry) / 2);
+          actx.drawImage(img, 0, 0);
 
-          const sig = this._extractCanvasToSignature(canvas);
+          let targetCanvas = alignedCanvas;
+          if (flipH) {
+            const flipCanvas = document.createElement("canvas");
+            flipCanvas.width = size;
+            flipCanvas.height = size;
+            const fctx = flipCanvas.getContext("2d");
+            fctx.translate(size, 0);
+            fctx.scale(-1, 1);
+            fctx.drawImage(alignedCanvas, 0, 0);
+            targetCanvas = flipCanvas;
+          }
+
+          const sig = this._extractCanvasToSignature(targetCanvas);
           if (!sig) return null;
           const geo = this._extractLandmarkGeometry(lm, W, H, flipH);
           if (geo) sig.geo = geo;
@@ -2182,8 +2200,10 @@
           const topBoxes = await this._detectFaceRegions(img, 1);
           const zoomBoxes = this._expandZoomBoxes(topBoxes, w, h);
           for (const [sx, sy, sw, sh] of zoomBoxes) {
-            const s = this._extractCropSignature(img, sx, sy, sw, sh, false);
-            if (s) sigs.push(s);
+            for (const fl of [false, true]) {
+              const s = this._extractCropSignature(img, sx, sy, sw, sh, fl);
+              if (s) sigs.push(s);
+            }
           }
           if (!sigs.length) {
             const minDim = Math.min(w, h);
@@ -2191,8 +2211,10 @@
               const sz = minDim * sc;
               const x = (w - sz) / 2;
               const y = Math.max(0, Math.min(h - sz, (h - sz) / 2 + h * dy));
-              const s = this._extractCropSignature(img, x, y, sz, sz, false);
-              if (s) sigs.push(s);
+              for (const fl of [false, true]) {
+                const s = this._extractCropSignature(img, x, y, sz, sz, fl);
+                if (s) sigs.push(s);
+              }
             }
           }
           return sigs;
@@ -2232,11 +2254,11 @@
           let updatedCache = false;
 
           for (const stu of students) {
-            let sigs = stu.cv_v === 3 && Array.isArray(stu.face_signatures) && stu.face_signatures.length ? stu.face_signatures : null;
+            let sigs = stu.cv_v === 4 && Array.isArray(stu.face_signatures) && stu.face_signatures.length ? stu.face_signatures : null;
             if (!sigs && stu.photo_data_url) {
               try {
                 sigs = await this.extractPortraitSignatures(stu.photo_data_url);
-                if (sigs.length) { stu.face_signatures = sigs.slice(0, 12); stu.cv_v = 3; updatedCache = true; }
+                if (sigs.length) { stu.face_signatures = sigs.slice(0, 14); stu.cv_v = 4; updatedCache = true; }
               } catch (_) {}
             }
             if (!sigs || !sigs.length) continue;
