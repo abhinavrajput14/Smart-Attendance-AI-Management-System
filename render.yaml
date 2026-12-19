@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: smart-attendance-pro
+    runtime: python
+    plan: starter
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT --workers 1 --threads 4
+    envVars:
+      - key: FLASK_ENV
+        value: production
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATA_DIR
+        value: /var/data
+      - key: SQLITE_DB_PATH
+        value: /var/data/smart_attendance_pro.db
+      - key: SESSION_COOKIE_SAMESITE
+        value: None
+      - key: CORS_ALLOW_ORIGINS
+        value: "*"
+    disk:
+      name: smart-attendance-storage
+      mountPath: /var/data
+      sizeGB: 1

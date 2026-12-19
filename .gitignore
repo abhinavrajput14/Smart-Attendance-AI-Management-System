@@ -1,0 +1,15 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+
+# Secrets & Environment
+.env
+
+# Local Database, Student Photos & Trained Biometric Models
+database/*.db
+uploads/
+trained_data/
+app_settings.json

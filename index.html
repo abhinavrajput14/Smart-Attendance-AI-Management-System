@@ -436,6 +436,10 @@
     </header>
 
     <section class="hero-section" id="top">
+      <div id="landing-offline-box" class="alert alert-danger hidden" style="max-width:960px;margin:0 auto 20px auto;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+        <div><strong>Central Backend Server Offline:</strong> Student and attendance data are shared exclusively via the Flask SQL server.</div>
+        <button type="button" class="btn btn-secondary btn-sm" id="landing-connect-btn">Connect Backend URL</button>
+      </div>
       <div class="hero-grid">
         <div>
           <span class="badge badge-primary"><span class="dot"></span> Python Flask &bull; OpenCV LBPH &bull; SQLite</span>
@@ -593,6 +597,10 @@
       </div>
 
       <div class="auth-form-panel">
+        <div id="auth-offline-box" class="alert alert-danger hidden" style="margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:0.82rem;">
+          <span><strong>Backend Unreachable:</strong> Connect to your deployed Flask server.</span>
+          <button type="button" class="btn btn-secondary btn-sm" id="auth-connect-btn">Connect Server</button>
+        </div>
         <div class="auth-tabs" role="tablist">
           <button type="button" class="auth-tab active" id="tab-login-btn">Teacher Login</button>
           <button type="button" class="auth-tab" id="tab-setup-btn">Create Teacher Account</button>
@@ -719,6 +727,24 @@
             <span class="badge badge-neutral" id="stu-att-cam-status">Camera Stopped</span>
           </div>
           <div class="card-body">
+            <div class="form-group" style="margin-bottom:12px;">
+              <label class="form-label" for="stu-att-roll-input">Step 1: Enter Roll Number <span class="req">*</span></label>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <input class="form-control" id="stu-att-roll-input" type="text" placeholder="Enter your registered Roll Number (e.g. 101)" style="flex:1;min-width:170px;" />
+                <button type="button" class="btn btn-primary btn-sm" id="stu-att-lookup-btn">
+                  <i data-lucide="search"></i> Verify Roll
+                </button>
+              </div>
+              <div id="stu-att-match-wrap" class="hidden" style="margin-top:8px;">
+                <label class="form-label" for="stu-att-match-select" style="font-size:0.78rem;">Select Class &amp; Section</label>
+                <select class="form-control" id="stu-att-match-select"></select>
+              </div>
+              <div id="stu-att-lookup-banner" class="alert alert-info" style="margin-top:10px;margin-bottom:0;font-size:0.8rem;">
+                <i data-lucide="info" style="width:16px;flex-shrink:0;margin-top:2px;"></i>
+                <div>Enter your Roll Number first so the central server verifies your registration and unlocks the camera.</div>
+              </div>
+            </div>
+
             <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;flex-wrap:wrap;">
               <label for="stu-att-session" style="font-size:0.84rem;font-weight:600;">Class Session:</label>
               <select class="form-control" id="stu-att-session" style="width:auto;min-width:150px;padding:7px 12px;">
@@ -729,10 +755,10 @@
               </select>
             </div>
 
-            <div id="stu-att-static-box" class="hidden" style="margin-bottom:12px;">
-              <div class="alert alert-info" style="margin-bottom:0;font-size:0.8rem;">
-                <i data-lucide="info" style="width:16px;flex-shrink:0;margin-top:2px;"></i>
-                <div><strong>Static Host Mode:</strong> Camera check-in compares your face image against enrolled student photos in this browser (connect Flask in Settings for full OpenCV LBPH).</div>
+            <div id="stu-att-offline-box" class="hidden" style="margin-bottom:12px;">
+              <div class="alert alert-danger" style="margin-bottom:0;font-size:0.8rem;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+                <span><strong>Central Server Unavailable:</strong> Connect your Flask central backend to check registration and mark attendance.</span>
+                <button type="button" class="btn btn-secondary btn-sm" id="stu-att-connect-btn">Connect Server</button>
               </div>
             </div>
 
@@ -741,25 +767,28 @@
               <div class="camera-overlay-guide hidden" id="stu-att-guide"></div>
               <div class="camera-placeholder" id="stu-att-placeholder">
                 <i data-lucide="scan-face" style="width:44px;height:44px;margin-bottom:10px;color:#818CF8;"></i>
-                <div style="font-weight:600;color:#F9FAFB;">Ready for Student Check-In</div>
-                <div style="font-size:0.8rem;margin-top:4px;">Tap "Start Camera" or "Phone Camera" below.</div>
+                <div style="font-weight:600;color:#F9FAFB;">Step 2: Face Verification Camera</div>
+                <div style="font-size:0.8rem;margin-top:4px;" id="stu-att-placeholder-sub">Verify your Roll Number above to enable Start Camera.</div>
               </div>
             </div>
             <canvas id="stu-att-canvas" class="hidden"></canvas>
 
             <div class="camera-controls-row">
-              <button type="button" class="btn btn-primary" id="stu-att-start-btn">
+              <button type="button" class="btn btn-primary" id="stu-att-start-btn" disabled>
                 <i data-lucide="video"></i> Start Camera
+              </button>
+              <button type="button" class="btn btn-secondary" id="stu-att-switch-btn" disabled title="Switch between front and rear camera">
+                <i data-lucide="refresh-cw"></i> Switch Camera
               </button>
               <button type="button" class="btn btn-danger" id="stu-att-stop-btn" disabled>
                 <i data-lucide="video-off"></i> Stop
               </button>
-              <button type="button" class="btn btn-success" id="stu-att-verify-btn" style="flex:1 1 100%;">
+              <button type="button" class="btn btn-success" id="stu-att-verify-btn" disabled style="flex:1 1 100%;">
                 <i data-lucide="scan"></i> Capture &amp; Mark Attendance
               </button>
-              <label class="btn btn-secondary" style="flex:1 1 100%;cursor:pointer;">
+              <label class="btn btn-secondary" id="stu-att-file-label" style="flex:1 1 100%;cursor:not-allowed;opacity:0.55;pointer-events:none;">
                 <i data-lucide="smartphone"></i> Take Photo / Upload Image
-                <input type="file" id="stu-att-file-input" accept="image/jpeg,image/png,image/webp" capture="user" class="hidden" />
+                <input type="file" id="stu-att-file-input" accept="image/jpeg,image/png,image/webp" capture="user" disabled class="hidden" />
               </label>
             </div>
           </div>
@@ -1078,6 +1107,7 @@
                 <canvas id="reg-canvas" class="hidden"></canvas>
                 <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;">
                   <button type="button" class="btn btn-primary btn-sm" id="reg-start-cam-btn"><i data-lucide="video"></i> Start Camera</button>
+                  <button type="button" class="btn btn-secondary btn-sm" id="reg-switch-cam-btn" title="Switch front/back camera"><i data-lucide="refresh-cw"></i> Switch</button>
                   <button type="button" class="btn btn-success btn-sm" id="reg-capture-btn" disabled><i data-lucide="aperture"></i> Capture Photo</button>
                   <button type="button" class="btn btn-warning btn-sm" id="reg-retake-btn" disabled><i data-lucide="rotate-ccw"></i> Clear Photos</button>
                   <button type="button" class="btn btn-secondary btn-sm" id="reg-stop-cam-btn" disabled><i data-lucide="video-off"></i> Stop</button>
@@ -1150,6 +1180,7 @@
                 <canvas id="ai-canvas" class="hidden"></canvas>
                 <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;">
                   <button type="button" class="btn btn-primary" id="ai-start-cam-btn"><i data-lucide="video"></i> Start Camera</button>
+                  <button type="button" class="btn btn-secondary" id="ai-switch-cam-btn" title="Switch front/back camera"><i data-lucide="refresh-cw"></i> Switch Camera</button>
                   <button type="button" class="btn btn-danger" id="ai-stop-cam-btn" disabled><i data-lucide="video-off"></i> Stop Camera</button>
                   <button type="button" class="btn btn-success" id="ai-verify-btn" style="flex:1;"><i data-lucide="scan"></i> Capture and Verify</button>
                   <label class="btn btn-secondary" title="Upload an image file to test LBPH recognition">
@@ -1295,6 +1326,25 @@
               </div>
             </div>
           </div>
+
+          <div class="card" style="margin-top:18px;">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Legacy Browser Data Migration</div>
+                <div class="card-subtitle">Safely import students previously saved in older device-local browser storage into the central SQL database.</div>
+              </div>
+              <span class="badge badge-neutral" id="mig-count-badge">Checking...</span>
+            </div>
+            <div class="card-body">
+              <p id="mig-status-text" style="font-size:0.86rem;color:var(--text-secondary);margin-bottom:14px;">Checking this browser for legacy local student records...</p>
+              <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-primary btn-sm" id="mig-import-btn" disabled><i data-lucide="upload-cloud"></i> Migrate to Central Server</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="mig-backup-btn" disabled><i data-lucide="download"></i> Download JSON Backup</button>
+                <button type="button" class="btn btn-danger btn-sm" id="mig-clear-btn" disabled><i data-lucide="trash-2"></i> Clear Legacy Browser Cache</button>
+              </div>
+              <div id="mig-result-box" class="alert alert-info hidden" style="margin-top:14px;margin-bottom:0;font-size:0.82rem;"></div>
+            </div>
+          </div>
         </section>
 
         <!-- PAGE 8: TEACHER PROFILE -->
@@ -1346,7 +1396,7 @@
         route: "dashboard",
         hasTeachers: false,
         requiresSignupCode: false,
-        backendMode: "flask",     // 'flask' | 'static' (auto-detected)
+        backendConnected: false,
         apiBaseUrl: "",
         teacher: null,
         csrfToken: "",
@@ -1363,1432 +1413,31 @@
         photoCacheBust: Date.now(),
         charts: { dashTrend: null, dashClass: null, rep1: null, rep2: null },
         streams: { reg: null, ai: null, stuAtt: null },
+        cameraFacing: { reg: "user", ai: "user", stuAtt: "user" },
+        kioskStudent: null,
+        kioskMatches: [],
       };
 
       /* =====================================================================
-         1. HYBRID API CLIENT (Auto-detects Flask Backend vs Static Host)
+         1. CENTRALIZED FLASK API CLIENT (No localStorage database)
          ===================================================================== */
-      const LS_KEYS = {
-        teachers: "sap_teachers_v1",
-        students: "sap_students_v1",
-        attendance: "sap_attendance_v1",
-        settings: "sap_settings_v1",
-        sessionTeacher: "sap_session_teacher_v1",
-        apiUrl: "sap_api_base_url_v1",
-      };
+      const UI_PREFS_KEY = "sap_api_base_url_v1";
+      const LEGACY_STUDENTS_KEY = "sap_students_v1";
 
-      const readLS = (k, fallback) => {
+      function getLegacyLocalStudents() {
         try {
-          const raw = localStorage.getItem(k);
-          return raw ? JSON.parse(raw) : fallback;
-        } catch (_) { return fallback; }
-      };
-      const writeLS = (k, v) => {
-        try {
-          localStorage.setItem(k, JSON.stringify(v));
-        } catch (err) {
-          throw new Error("Browser storage is full. Please delete unused student records or connect the Flask backend in Settings.");
+          const raw = localStorage.getItem(LEGACY_STUDENTS_KEY);
+          if (!raw) return [];
+          const parsed = JSON.parse(raw);
+          return Array.isArray(parsed) ? parsed : [];
+        } catch (_) {
+          return [];
         }
-      };
-
-      async function hashSecret(secret, salt) {
-        const s = salt || Math.random().toString(36).slice(2) + Date.now().toString(36);
-        if (window.crypto && window.crypto.subtle && window.TextEncoder) {
-          const buf = await window.crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${s}:${secret}`));
-          const hex = Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
-          return `${s}:${hex}`;
-        }
-        // Fallback hash when crypto.subtle is unavailable on non-HTTPS non-localhost origins
-        let h = 2166136261;
-        const txt = `${s}:${secret}`;
-        for (let i = 0; i < txt.length; i++) {
-          h ^= txt.charCodeAt(i);
-          h = Math.imul(h, 16777619);
-        }
-        return `${s}:${(h >>> 0).toString(16)}`;
       }
-      async function verifySecret(secret, stored) {
-        if (!stored || !stored.includes(":")) return false;
-        const salt = stored.split(":", 1)[0];
-        return (await hashSecret(secret, salt)) === stored;
-      }
-
-      function serializeStaticStudent(s) {
-        return {
-          student_id: s.student_id,
-          student_name: s.student_name,
-          roll_number: s.roll_number,
-          admission_number: s.admission_number || "",
-          class_name: s.class_name,
-          section: s.section,
-          guardian_name: s.guardian_name || "",
-          contact_number: s.contact_number || "",
-          registration_date: s.registration_date,
-          photo_count: s.photo_count || (s.photo_data_url ? 1 : 0),
-          photo_url: s.photo_data_url || "",
-          photo_data_url: s.photo_data_url || "",
-        };
-      }
-
-      const StaticBackend = {
-        getSettingsObj() {
-          return { default_session: "Morning", confidence_threshold: 68, uncertain_threshold: 80, teacher_signup_code_hash: "", ...readLS(LS_KEYS.settings, {}) };
-        },
-        requireSession() {
-          let t = state.teacher;
-          if (!t) {
-            try {
-              const raw = sessionStorage.getItem(LS_KEYS.sessionTeacher);
-              if (raw) t = JSON.parse(raw);
-            } catch (_) {}
-          }
-          if (!t) throw new Error("Authentication required. Please log in.");
-          return t;
-        },
-        async authStatus() {
-          const teachers = readLS(LS_KEYS.teachers, []);
-          const set = this.getSettingsObj();
-          let sessionT = null;
-          try {
-            const raw = sessionStorage.getItem(LS_KEYS.sessionTeacher);
-            if (raw) sessionT = JSON.parse(raw);
-          } catch (_) {}
-          return {
-            has_teachers: teachers.length > 0,
-            requires_signup_code: Boolean(set.teacher_signup_code_hash),
-            authenticated: Boolean(sessionT),
-            teacher: sessionT,
-            csrf_token: "static-local-session",
-          };
-        },
-        async registerTeacher(p) {
-          const name = (p.teacher_name || "").trim();
-          const username = (p.username || "").trim();
-          const password = p.password || "";
-          const set = this.getSettingsObj();
-          if (set.teacher_signup_code_hash && !(await verifySecret((p.signup_code || "").trim(), set.teacher_signup_code_hash))) {
-            throw new Error("Invalid School Teacher Code.");
-          }
-          if (name.length < 2) throw new Error("Teacher full name must be at least 2 characters.");
-          if (!/^[A-Za-z0-9_.-]{3,50}$/.test(username)) throw new Error("Username must be 3-50 valid characters.");
-          if (password.length < 6) throw new Error("Password must be at least 6 characters long.");
-          const teachers = readLS(LS_KEYS.teachers, []);
-          if (teachers.some((t) => t.username.toLowerCase() === username.toLowerCase())) {
-            throw new Error(`Username '${username}' is already taken.`);
-          }
-          const created = {
-            teacher_id: Date.now(),
-            teacher_name: name,
-            username,
-            password_hash: await hashSecret(password),
-            created_at: todayISO(),
-          };
-          teachers.push(created);
-          writeLS(LS_KEYS.teachers, teachers);
-          const safe = { teacher_id: created.teacher_id, teacher_name: created.teacher_name, username: created.username, created_at: created.created_at };
-          sessionStorage.setItem(LS_KEYS.sessionTeacher, JSON.stringify(safe));
-          return { teacher: safe };
-        },
-        async login(p) {
-          const username = (p.username || "").trim();
-          const password = p.password || "";
-          const teachers = readLS(LS_KEYS.teachers, []);
-          const found = teachers.find((t) => t.username.toLowerCase() === username.toLowerCase());
-          if (!found || !(await verifySecret(password, found.password_hash))) {
-            throw new Error("Invalid teacher username or password.");
-          }
-          const safe = { teacher_id: found.teacher_id, teacher_name: found.teacher_name, username: found.username, created_at: found.created_at };
-          sessionStorage.setItem(LS_KEYS.sessionTeacher, JSON.stringify(safe));
-          return { teacher: safe };
-        },
-        async logout() {
-          sessionStorage.removeItem(LS_KEYS.sessionTeacher);
-          return { ok: true };
-        },
-        async createColleague(p) {
-          this.requireSession();
-          const name = (p.teacher_name || "").trim();
-          const username = (p.username || "").trim();
-          const password = p.password || "";
-          if (name.length < 2 || !/^[A-Za-z0-9_.-]{3,50}$/.test(username) || password.length < 6) {
-            throw new Error("Provide valid name, username (3+ chars), and password (6+ chars).");
-          }
-          const teachers = readLS(LS_KEYS.teachers, []);
-          if (teachers.some((t) => t.username.toLowerCase() === username.toLowerCase())) {
-            throw new Error(`Username '${username}' already exists.`);
-          }
-          const created = { teacher_id: Date.now(), teacher_name: name, username, password_hash: await hashSecret(password), created_at: todayISO() };
-          teachers.push(created);
-          writeLS(LS_KEYS.teachers, teachers);
-          return { teacher: { teacher_id: created.teacher_id, teacher_name: created.teacher_name, username: created.username, created_at: created.created_at } };
-        },
-        async updateProfile(p) {
-          const t = this.requireSession();
-          const newName = (p.teacher_name || "").trim();
-          if (newName.length < 2) throw new Error("Display name must be at least 2 characters.");
-          const teachers = readLS(LS_KEYS.teachers, []);
-          const idx = teachers.findIndex((x) => x.teacher_id === t.teacher_id);
-          if (idx !== -1) { teachers[idx].teacher_name = newName; writeLS(LS_KEYS.teachers, teachers); }
-          const updated = { ...t, teacher_name: newName };
-          sessionStorage.setItem(LS_KEYS.sessionTeacher, JSON.stringify(updated));
-          return { teacher: updated };
-        },
-        async updatePassword(p) {
-          const t = this.requireSession();
-          const teachers = readLS(LS_KEYS.teachers, []);
-          const idx = teachers.findIndex((x) => x.teacher_id === t.teacher_id);
-          if (idx === -1 || !(await verifySecret(p.current_password || "", teachers[idx].password_hash))) {
-            throw new Error("Current password is incorrect.");
-          }
-          if ((p.new_password || "").length < 6) throw new Error("New password must be at least 6 characters.");
-          teachers[idx].password_hash = await hashSecret(p.new_password);
-          writeLS(LS_KEYS.teachers, teachers);
-          return { ok: true };
-        },
-        getDashboard() {
-          this.requireSession();
-          const students = readLS(LS_KEYS.students, []);
-          const attendance = readLS(LS_KEYS.attendance, []);
-          const today = todayISO();
-          const total = students.length;
-          const presentToday = new Set(attendance.filter((a) => a.attendance_date === today && (a.status === "Present" || a.status === "Manually Verified")).map((a) => a.student_id)).size;
-          const absentToday = Math.max(total - presentToday, 0);
-          const pct = total > 0 ? Math.round((presentToday / total) * 1000) / 10 : 0;
-
-          const dates = [...new Set(attendance.map((a) => a.attendance_date))].sort().slice(-7);
-          const trendDates = dates.length ? dates : [today];
-          const trends = trendDates.map((d) => {
-            const p = new Set(attendance.filter((a) => a.attendance_date === d && (a.status === "Present" || a.status === "Manually Verified")).map((a) => a.student_id)).size;
-            return { attendance_date: d, present_count: p, absent_count: Math.max(total - p, 0) };
-          });
-
-          const clsMap = {};
-          students.forEach((s) => {
-            const k = `${s.class_name}|${s.section}`;
-            if (!clsMap[k]) clsMap[k] = { class_name: s.class_name, section: s.section, total_students: 0, present_count: 0 };
-            clsMap[k].total_students += 1;
-            if (attendance.some((a) => a.student_id === s.student_id && a.attendance_date === today && (a.status === "Present" || a.status === "Manually Verified"))) {
-              clsMap[k].present_count += 1;
-            }
-          });
-          const class_summary = Object.values(clsMap).map((c) => ({ ...c, rate: c.total_students > 0 ? Math.round((c.present_count / c.total_students) * 1000) / 10 : 0 }));
-          const recent_activity = attendance.slice(0, 8).map((r) => {
-            const s = students.find((x) => x.student_id === r.student_id) || {};
-            return { ...r, student_name: s.student_name || "Unknown", roll_number: s.roll_number || "-", class_name: s.class_name || "-", section: s.section || "" };
-          });
-          return { stats: { total_students: total, present_today: presentToday, absent_today: absentToday, attendance_percentage: pct }, trends, class_summary, recent_activity };
-        },
-        getStudents(params = {}) {
-          this.requireSession();
-          const all = readLS(LS_KEYS.students, []);
-          const classes = [...new Set(all.map((s) => s.class_name))].sort();
-          const sections = [...new Set(all.map((s) => s.section))].sort();
-          const q = (params.search || "").trim().toLowerCase();
-          const filtered = all.filter((s) => {
-            if (params.class_name && params.class_name !== "All" && s.class_name !== params.class_name) return false;
-            if (params.section && params.section !== "All" && s.section !== params.section) return false;
-            if (q && !`${s.student_name} ${s.roll_number} ${s.admission_number || ""}`.toLowerCase().includes(q)) return false;
-            return true;
-          });
-          return { students: filtered.map(serializeStaticStudent), classes, sections };
-        },
-        async registerStudent(p) {
-          this.requireSession();
-          const name = (p.student_name || "").trim();
-          const roll = (p.roll_number || "").trim();
-          const cls = (p.class_name || "").trim();
-          const sec = (p.section || "").trim();
-          if (name.length < 2) throw new Error("Full Name must be at least 2 characters.");
-          if (!/^[A-Za-z0-9-]+$/.test(roll)) throw new Error("Valid Roll Number is required.");
-          if (!p.consent) throw new Error("Student or guardian consent is required.");
-          if (!p.photos || !p.photos.length) throw new Error("Please capture or upload at least 1 photograph.");
-
-          const students = readLS(LS_KEYS.students, []);
-          if (students.some((s) => s.roll_number.toLowerCase() === roll.toLowerCase() && s.class_name === cls && s.section === sec)) {
-            throw new Error(`Roll Number '${roll}' is already registered in ${cls} - ${sec}.`);
-          }
-          const sigs = [];
-          for (const photoUrl of p.photos) {
-            const list = await this.extractPortraitSignatures(photoUrl);
-            sigs.push(...list);
-          }
-          if (!sigs.length) throw new Error("Uploaded photo appears blank or low contrast. Please use a clear front-facing photo.");
-
-          const thumbUrl = await this._compactThumbnailDataUrl(p.photos[0], 320);
-          const created = {
-            student_id: Date.now(),
-            student_name: name,
-            roll_number: roll,
-            admission_number: (p.admission_number || "").trim(),
-            class_name: cls,
-            section: sec,
-            guardian_name: (p.guardian_name || "").trim(),
-            contact_number: (p.contact_number || "").trim(),
-            photo_count: p.photos.length,
-            photo_data_url: thumbUrl || p.photos[0],
-            face_signatures: sigs.slice(0, 14),
-            cv_v: 6,
-            registration_date: todayISO(),
-          };
-          students.unshift(created);
-          writeLS(LS_KEYS.students, students);
-          return { student: serializeStaticStudent(created) };
-        },
-        async updateStudent(id, p) {
-          this.requireSession();
-          const students = readLS(LS_KEYS.students, []);
-          const idx = students.findIndex((s) => s.student_id === id);
-          if (idx === -1) throw new Error("Student not found.");
-          const name = (p.student_name || "").trim();
-          const roll = (p.roll_number || "").trim();
-          const cls = (p.class_name || "").trim();
-          const sec = (p.section || "").trim();
-          if (name.length < 2) throw new Error("Full Name must be at least 2 characters.");
-          if (!/^[A-Za-z0-9-]+$/.test(roll)) throw new Error("Valid Roll Number is required.");
-          if (!cls || !sec) throw new Error("Class and Section are required.");
-          if (students.some((s) => s.student_id !== id && s.roll_number.toLowerCase() === roll.toLowerCase() && s.class_name === cls && s.section === sec)) {
-            throw new Error(`Another student already has Roll '${roll}' in ${cls} - ${sec}.`);
-          }
-          let newSigs = students[idx].face_signatures || null;
-          let thumbUrl = students[idx].photo_data_url;
-          let photoCount = students[idx].photo_count || (thumbUrl ? 1 : 0);
-          let cvV = students[idx].cv_v || 0;
-          if (p.photo) {
-            newSigs = await this.extractPortraitSignatures(p.photo);
-            if (!newSigs.length) throw new Error("Replacement photo appears blank or low contrast.");
-            newSigs = newSigs.slice(0, 14);
-            thumbUrl = (await this._compactThumbnailDataUrl(p.photo, 320)) || p.photo;
-            photoCount = 1;
-            cvV = 6;
-          }
-          students[idx] = {
-            ...students[idx],
-            student_name: name,
-            roll_number: roll,
-            admission_number: (p.admission_number || "").trim(),
-            class_name: cls,
-            section: sec,
-            guardian_name: (p.guardian_name || "").trim(),
-            contact_number: (p.contact_number || "").trim(),
-            photo_count: photoCount,
-            photo_data_url: thumbUrl,
-            face_signatures: newSigs,
-            cv_v: cvV,
-          };
-          writeLS(LS_KEYS.students, students);
-          return { student: serializeStaticStudent(students[idx]) };
-        },
-        deleteStudent(id) {
-          this.requireSession();
-          writeLS(LS_KEYS.students, readLS(LS_KEYS.students, []).filter((s) => s.student_id !== id));
-          writeLS(LS_KEYS.attendance, readLS(LS_KEYS.attendance, []).filter((a) => a.student_id !== id));
-          return { ok: true };
-        },
-        _loadImage(dataUrl) {
-          return new Promise((resolve) => {
-            if (!dataUrl) { resolve(null); return; }
-            const img = new Image();
-            img.onload = () => resolve(img);
-            img.onerror = () => resolve(null);
-            img.src = dataUrl;
-          });
-        },
-        async _compactThumbnailDataUrl(dataUrl, maxDim = 320) {
-          const img = await this._loadImage(dataUrl);
-          if (!img) return dataUrl;
-          let w = img.width;
-          let h = img.height;
-          if (Math.max(w, h) > maxDim) {
-            const sc = maxDim / Math.max(w, h);
-            w = Math.max(1, Math.round(w * sc));
-            h = Math.max(1, Math.round(h * sc));
-          }
-          const c = document.createElement("canvas");
-          c.width = w;
-          c.height = h;
-          c.getContext("2d").drawImage(img, 0, 0, w, h);
-          return c.toDataURL("image/jpeg", 0.80);
-        },
-        _normalizeVec(arr, minStd = 0) {
-          let sum = 0;
-          for (let i = 0; i < arr.length; i++) sum += arr[i];
-          const mean = sum / arr.length;
-          let sqSum = 0;
-          for (let i = 0; i < arr.length; i++) {
-            const d = arr[i] - mean;
-            sqSum += d * d;
-          }
-          const std = Math.sqrt(sqSum / arr.length);
-          if (minStd > 0 && std < minStd) return null;
-          const norm = Math.sqrt(sqSum);
-          if (norm < 1e-5) return null;
-          const out = new Array(arr.length);
-          for (let i = 0; i < arr.length; i++) out[i] = Number(((arr[i] - mean) / norm).toFixed(3));
-          return out;
-        },
-        _landmarkerPromise: null,
-        _sfacePromise: null,
-        async _getLandmarker() {
-          if (this._landmarkerPromise) return this._landmarkerPromise;
-          this._landmarkerPromise = (async () => {
-            try {
-              const load = async () => {
-                const vision = await import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs");
-                const resolver = await vision.FilesetResolver.forVisionTasks(
-                  "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
-                );
-                return await vision.FaceLandmarker.createFromOptions(resolver, {
-                  baseOptions: {
-                    modelAssetPath: "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
-                    delegate: "CPU",
-                  },
-                  runningMode: "IMAGE",
-                  numFaces: 4,
-                  minFaceDetectionConfidence: 0.45,
-                  minFacePresenceConfidence: 0.45,
-                });
-              };
-              const timeout = new Promise((res) => setTimeout(() => res(null), 10000));
-              return await Promise.race([load(), timeout]);
-            } catch (_) {
-              return null;
-            }
-          })();
-          return this._landmarkerPromise;
-        },
-        async _getSFaceSession() {
-          if (this._sfacePromise) return this._sfacePromise;
-          this._sfacePromise = (async () => {
-            try {
-              if (typeof window.ort === "undefined") {
-                await new Promise((resolve, reject) => {
-                  const s = document.createElement("script");
-                  s.src = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js";
-                  s.onload = resolve;
-                  s.onerror = reject;
-                  document.head.appendChild(s);
-                });
-              }
-              window.ort.env.wasm.wasmPaths = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/";
-              window.ort.env.wasm.numThreads = 1;
-
-              const modelUrl = "https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models/face_recognition_sface/face_recognition_sface_2021dec.onnx";
-              let modelBuf = null;
-              if ("caches" in window) {
-                try {
-                  const cache = await caches.open("sap-cv-models-v1");
-                  const cached = await cache.match(modelUrl);
-                  if (cached) {
-                    modelBuf = await cached.arrayBuffer();
-                  } else {
-                    if (typeof showToast === "function") showToast("Loading Neural AI Model", "Downloading SFace 128-D face recognizer once for high accuracy...", "info");
-                    const resp = await fetch(modelUrl, { mode: "cors" });
-                    if (resp.ok) {
-                      const clone = resp.clone();
-                      modelBuf = await resp.arrayBuffer();
-                      cache.put(modelUrl, clone).catch(() => {});
-                    }
-                  }
-                } catch (_) {}
-              }
-              if (!modelBuf) {
-                const resp = await fetch(modelUrl, { mode: "cors" });
-                if (!resp.ok) return null;
-                modelBuf = await resp.arrayBuffer();
-              }
-              return await window.ort.InferenceSession.create(new Uint8Array(modelBuf), { executionProviders: ["wasm"] });
-            } catch (_) {
-              return null;
-            }
-          })();
-          return this._sfacePromise;
-        },
-        async _extractSFaceEmbeddings(imgEl, lm) {
-          const session = await this._getSFaceSession();
-          if (!session || typeof window.ort === "undefined") return [];
-          const W = imgEl.width;
-          const H = imgEl.height;
-          let le = [((lm[33].x + lm[133].x) / 2) * W, ((lm[33].y + lm[133].y) / 2) * H];
-          let re = [((lm[362].x + lm[263].x) / 2) * W, ((lm[362].y + lm[263].y) / 2) * H];
-          const nose = [lm[1].x * W, lm[1].y * H];
-          let lmth = [lm[61].x * W, lm[61].y * H];
-          let rmth = [lm[291].x * W, lm[291].y * H];
-          if (le[0] > re[0]) {
-            const tE = le; le = re; re = tE;
-            const tM = lmth; lmth = rmth; rmth = tM;
-          }
-          const src5 = [le, re, nose, lmth, rmth];
-          const dst5 = [
-            [38.2946, 51.6963],
-            [73.5318, 51.5014],
-            [56.0252, 71.7366],
-            [41.5493, 92.3655],
-            [70.7299, 92.2041],
-          ];
-          let sxm = 0, sym = 0, dxm = 0, dym = 0;
-          for (let i = 0; i < 5; i++) {
-            sxm += src5[i][0]; sym += src5[i][1];
-            dxm += dst5[i][0]; dym += dst5[i][1];
-          }
-          sxm /= 5; sym /= 5; dxm /= 5; dym /= 5;
-          let denom = 0, numA = 0, numB = 0;
-          for (let i = 0; i < 5; i++) {
-            const sx = src5[i][0] - sxm;
-            const sy = src5[i][1] - sym;
-            const dx = dst5[i][0] - dxm;
-            const dy = dst5[i][1] - dym;
-            denom += sx * sx + sy * sy;
-            numA += dx * sx + dy * sy;
-            numB += dy * sx - dx * sy;
-          }
-          if (denom < 1e-4) return [];
-          const a = numA / denom;
-          const b = numB / denom;
-          const tx = dxm - (a * sxm - b * sym);
-          const ty = dym - (b * sxm + a * sym);
-
-          const alCanvas = document.createElement("canvas");
-          alCanvas.width = 112;
-          alCanvas.height = 112;
-          const actx = alCanvas.getContext("2d");
-          actx.setTransform(a, b, -b, a, tx, ty);
-          actx.drawImage(imgEl, 0, 0);
-
-          const mirCanvas = document.createElement("canvas");
-          mirCanvas.width = 112;
-          mirCanvas.height = 112;
-          const mctx = mirCanvas.getContext("2d");
-          mctx.translate(112, 0);
-          mctx.scale(-1, 1);
-          mctx.drawImage(alCanvas, 0, 0);
-
-          const outVecs = [];
-          for (const cv of [alCanvas, mirCanvas]) {
-            const px = cv.getContext("2d").getImageData(0, 0, 112, 112).data;
-            const nchw = new Float32Array(3 * 112 * 112);
-            const plane = 112 * 112;
-            for (let i = 0; i < plane; i++) {
-              nchw[i] = px[i * 4];
-              nchw[plane + i] = px[i * 4 + 1];
-              nchw[2 * plane + i] = px[i * 4 + 2];
-            }
-            const inputName = (session.inputNames && session.inputNames[0]) || "data";
-            const feeds = {};
-            feeds[inputName] = new window.ort.Tensor("float32", nchw, [1, 3, 112, 112]);
-            const res = await session.run(feeds);
-            const rawEmb = (res.fc1 || res[Object.keys(res)[0]]).data;
-            let sq = 0;
-            for (let k = 0; k < rawEmb.length; k++) sq += rawEmb[k] * rawEmb[k];
-            const norm = Math.sqrt(sq);
-            if (norm > 1e-6) {
-              const vec = new Array(rawEmb.length);
-              for (let k = 0; k < rawEmb.length; k++) vec[k] = Number((rawEmb[k] / norm).toFixed(4));
-              outVecs.push(vec);
-            }
-          }
-          return outVecs;
-        },
-        _extractCanvasToSignature(canvas) {
-          const size = 48;
-          const px = canvas.getContext("2d").getImageData(0, 0, size, size).data;
-          const gray = new Float32Array(size * size);
-          for (let i = 0; i < size * size; i++) {
-            gray[i] = 0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2];
-          }
-          // 3x3 box blur aligns DSLR sharpness with webcam optics
-          const blur = new Float32Array(size * size);
-          for (let y = 0; y < size; y++) {
-            for (let x = 0; x < size; x++) {
-              let acc = 0;
-              let cnt = 0;
-              for (let ky = -1; ky <= 1; ky++) {
-                const yy = y + ky;
-                if (yy < 0 || yy >= size) continue;
-                for (let kx = -1; kx <= 1; kx++) {
-                  const xx = x + kx;
-                  if (xx < 0 || xx >= size) continue;
-                  acc += gray[yy * size + xx];
-                  cnt += 1;
-                }
-              }
-              blur[y * size + x] = acc / cnt;
-            }
-          }
-          // 16x16 smoothed grayscale facial shading vector
-          const small16 = new Float32Array(256);
-          for (let gy = 0; gy < 16; gy++) {
-            for (let gx = 0; gx < 16; gx++) {
-              let s = 0;
-              for (let dy = 0; dy < 3; dy++) {
-                for (let dx = 0; dx < 3; dx++) s += blur[(gy * 3 + dy) * size + (gx * 3 + dx)];
-              }
-              small16[gy * 16 + gx] = s / 9;
-            }
-          }
-          const grayVec = this._normalizeVec(small16, 5.0);
-          if (!grayVec) return null;
-
-          // 4x4 spatial grid of 16-bin 4-neighbor LBP micro-texture histograms
-          const allHist = new Float32Array(256);
-          for (let by = 0; by < 4; by++) {
-            for (let bx = 0; bx < 4; bx++) {
-              const block = new Float32Array(16);
-              const y0 = by * 12 + 1;
-              const x0 = bx * 12 + 1;
-              for (let yy = y0; yy < y0 + 10; yy++) {
-                for (let xx = x0; xx < x0 + 10; xx++) {
-                  const c = blur[yy * size + xx];
-                  const code =
-                    (blur[(yy - 1) * size + xx] >= c ? 1 : 0) |
-                    (blur[yy * size + (xx + 1)] >= c ? 2 : 0) |
-                    (blur[(yy + 1) * size + xx] >= c ? 4 : 0) |
-                    (blur[yy * size + (xx - 1)] >= c ? 8 : 0);
-                  block[code] += 1;
-                }
-              }
-              let bSq = 0;
-              for (let k = 0; k < 16; k++) bSq += block[k] * block[k];
-              const bNorm = Math.sqrt(bSq) + 1e-6;
-              const offset = (by * 4 + bx) * 16;
-              for (let k = 0; k < 16; k++) allHist[offset + k] = block[k] / bNorm;
-            }
-          }
-          const histVec = this._normalizeVec(allHist, 0) || grayVec;
-
-          // 4x4 spatial grid of 8-bin HOG facial contour features
-          const allHog = new Float32Array(128);
-          for (let by = 0; by < 4; by++) {
-            for (let bx = 0; bx < 4; bx++) {
-              const bins = new Float32Array(8);
-              const yStart = by * 12;
-              const xStart = bx * 12;
-              for (let yy = yStart; yy < yStart + 12; yy++) {
-                const yUp = Math.max(0, yy - 1);
-                const yDn = Math.min(size - 1, yy + 1);
-                for (let xx = xStart; xx < xStart + 12; xx++) {
-                  const xLt = Math.max(0, xx - 1);
-                  const xRt = Math.min(size - 1, xx + 1);
-                  const gx = blur[yy * size + xRt] - blur[yy * size + xLt];
-                  const gy = blur[yDn * size + xx] - blur[yUp * size + xx];
-                  const mag = Math.hypot(gx, gy);
-                  if (mag < 0.5) continue;
-                  let deg = (Math.atan2(gy, gx) * 180) / Math.PI;
-                  if (deg < 0) deg += 180;
-                  if (deg >= 180) deg -= 180;
-                  const bIdx = Math.min(7, Math.floor(deg / 22.5));
-                  bins[bIdx] += mag;
-                }
-              }
-              let hSq = 0;
-              for (let k = 0; k < 8; k++) hSq += bins[k] * bins[k];
-              const hNorm = Math.sqrt(hSq) + 1e-6;
-              const offset = (by * 4 + bx) * 8;
-              for (let k = 0; k < 8; k++) allHog[offset + k] = bins[k] / hNorm;
-            }
-          }
-          const hogVec = this._normalizeVec(allHog, 0) || histVec;
-          return { g: grayVec, e: histVec, h: hogVec };
-        },
-        _extractCropSignature(img, sx, sy, sw, sh, flipH = false) {
-          const size = 48;
-          const canvas = document.createElement("canvas");
-          canvas.width = size;
-          canvas.height = size;
-          const ctx = canvas.getContext("2d");
-          if (flipH) {
-            ctx.translate(size, 0);
-            ctx.scale(-1, 1);
-          }
-          ctx.drawImage(img, sx, sy, sw, sh, 0, 0, size, size);
-          return this._extractCanvasToSignature(canvas);
-        },
-        _extractLandmarkGeometry(lm, W, H, flipH = false) {
-          const pt = (idx) => {
-            const x = (flipH ? 1 - lm[idx].x : lm[idx].x) * W;
-            const y = lm[idx].y * H;
-            return [x, y];
-          };
-          const mid = (a, b) => {
-            const pa = pt(a);
-            const pb = pt(b);
-            return [(pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2];
-          };
-          let L = mid(33, 133);
-          let R = mid(362, 263);
-          const swapped = L[0] > R[0];
-          if (swapped) { const tmp = L; L = R; R = tmp; }
-          const dx = R[0] - L[0];
-          const dy = R[1] - L[1];
-          const eyeDist = Math.hypot(dx, dy);
-          if (eyeDist < 6) return null;
-
-          const cosA = dx / eyeDist;
-          const sinA = dy / eyeDist;
-          const cx = (L[0] + R[0]) / 2;
-          const cy = (L[1] + R[1]) / 2;
-          // Swap symmetrical L/R landmark pairs whenever visual orientation flips L<->R
-          const mirrorMap = {
-            33: 263, 263: 33, 133: 362, 362: 133, 98: 327, 327: 98,
-            70: 300, 300: 70, 105: 334, 334: 105, 107: 336, 336: 107,
-            61: 291, 291: 61, 234: 454, 454: 234, 172: 397, 397: 172,
-          };
-          const mapId = (id) => (swapped && mirrorMap[id] !== undefined ? mirrorMap[id] : id);
-
-          const keyIds = [33, 133, 362, 263, 1, 168, 2, 98, 327, 70, 105, 107, 336, 334, 300, 61, 291, 0, 17, 234, 454, 152, 172, 397, 10];
-          const raw = [];
-          for (const idx of keyIds) {
-            const p = pt(mapId(idx));
-            const rx = p[0] - cx;
-            const ry = p[1] - cy;
-            raw.push((rx * cosA + ry * sinA) / eyeDist);
-            raw.push((-rx * sinA + ry * cosA) / eyeDist);
-          }
-          const distRatio = (i1, i2) => {
-            const p1 = pt(mapId(i1));
-            const p2 = pt(mapId(i2));
-            return Math.hypot(p1[0] - p2[0], p1[1] - p2[1]) / eyeDist;
-          };
-          const pairs = [
-            [33, 133], [362, 263], [133, 362], [168, 1], [168, 2], [98, 327],
-            [61, 291], [0, 17], [1, 152], [234, 454], [172, 397], [10, 152],
-            [105, 1], [334, 1], [61, 152], [291, 152],
-          ];
-          for (const [a, b] of pairs) raw.push(distRatio(a, b));
-          return this._normalizeVec(raw, 0);
-        },
-        _extractPeriocularSignature(alignedCanvas, lm, W, H, flipH = false) {
-          // Crop strictly eyes + eyebrows + upper nose bridge from eye-aligned 48x48 patch (ignores caps, hair, masks)
-          const pw = 48;
-          const ph = 24;
-          const strip = document.createElement("canvas");
-          strip.width = pw;
-          strip.height = ph;
-          strip.getContext("2d").drawImage(alignedCanvas, 5, 9, 38, 17, 0, 0, pw, ph);
-          const px = strip.getContext("2d").getImageData(0, 0, pw, ph).data;
-          const gray = new Float32Array(pw * ph);
-          for (let i = 0; i < pw * ph; i++) {
-            gray[i] = 0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2];
-          }
-          const small16x8 = new Float32Array(128);
-          for (let gy = 0; gy < 8; gy++) {
-            for (let gx = 0; gx < 16; gx++) {
-              let s = 0;
-              for (let dy = 0; dy < 3; dy++) {
-                for (let dx = 0; dx < 3; dx++) s += gray[(gy * 3 + dy) * pw + (gx * 3 + dx)];
-              }
-              small16x8[gy * 16 + gx] = s / 9;
-            }
-          }
-          const gVec = this._normalizeVec(small16x8, 4.5);
-          if (!gVec) return null;
-
-          // 4x2 LBP blocks (each 12x12) on the eye+brow band
-          const allLbp = new Float32Array(128);
-          for (let by = 0; by < 2; by++) {
-            for (let bx = 0; bx < 4; bx++) {
-              const blk = new Float32Array(16);
-              const y0 = by * 12 + 1;
-              const x0 = bx * 12 + 1;
-              for (let yy = y0; yy < y0 + 10; yy++) {
-                for (let xx = x0; xx < x0 + 10; xx++) {
-                  const c = gray[yy * pw + xx];
-                  const code =
-                    (gray[(yy - 1) * pw + xx] >= c ? 1 : 0) |
-                    (gray[yy * pw + (xx + 1)] >= c ? 2 : 0) |
-                    (gray[(yy + 1) * pw + xx] >= c ? 4 : 0) |
-                    (gray[yy * pw + (xx - 1)] >= c ? 8 : 0);
-                  blk[code] += 1;
-                }
-              }
-              let bSq = 0;
-              for (let k = 0; k < 16; k++) bSq += blk[k] * blk[k];
-              const bNorm = Math.sqrt(bSq) + 1e-6;
-              const off = (by * 4 + bx) * 16;
-              for (let k = 0; k < 16; k++) allLbp[off + k] = blk[k] / bNorm;
-            }
-          }
-          const eVec = this._normalizeVec(allLbp, 0) || gVec;
-
-          // Strict eye+brow+bridge landmark geometry (immune to hats/hair/mouth masks)
-          const pt = (idx) => [(flipH ? 1 - lm[idx].x : lm[idx].x) * W, lm[idx].y * H];
-          const mid = (a, b) => {
-            const pa = pt(a);
-            const pb = pt(b);
-            return [(pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2];
-          };
-          let L = mid(33, 133);
-          let R = mid(362, 263);
-          const swapped = L[0] > R[0];
-          if (swapped) { const t = L; L = R; R = t; }
-          const dx = R[0] - L[0];
-          const dy = R[1] - L[1];
-          const eyeDist = Math.hypot(dx, dy);
-          if (eyeDist < 6) return null;
-          const cosA = dx / eyeDist;
-          const sinA = dy / eyeDist;
-          const cx = (L[0] + R[0]) / 2;
-          const cy = (L[1] + R[1]) / 2;
-          const mirrorMap = {
-            33: 263, 263: 33, 133: 362, 362: 133, 159: 386, 386: 159, 145: 374, 374: 145,
-            70: 300, 300: 70, 105: 334, 334: 105, 107: 336, 336: 107,
-          };
-          const mapId = (id) => (swapped && mirrorMap[id] !== undefined ? mirrorMap[id] : id);
-          const eyeIds = [33, 133, 159, 145, 362, 263, 386, 374, 70, 105, 107, 336, 334, 300, 168, 6, 197];
-          const rawEye = [];
-          for (const idx of eyeIds) {
-            const p = pt(mapId(idx));
-            const rx = p[0] - cx;
-            const ry = p[1] - cy;
-            rawEye.push((rx * cosA + ry * sinA) / eyeDist);
-            rawEye.push((-rx * sinA + ry * cosA) / eyeDist);
-          }
-          const eyeGeo = this._normalizeVec(rawEye, 0);
-          return { g: gVec, e: eVec, geo: eyeGeo };
-        },
-        _extractLandmarkSignature(img, lm, flipH = false, eyeScaleFactor = 1.0) {
-          const W = img.width;
-          const H = img.height;
-          let lx = ((lm[33].x + lm[133].x) / 2) * W;
-          let ly = ((lm[33].y + lm[133].y) / 2) * H;
-          let rx = ((lm[362].x + lm[263].x) / 2) * W;
-          let ry = ((lm[362].y + lm[263].y) / 2) * H;
-          if (lx > rx) {
-            [lx, rx] = [rx, lx];
-            [ly, ry] = [ry, ly];
-          }
-          const dx = rx - lx;
-          const dy = ry - ly;
-          const eyeDist = Math.hypot(dx, dy);
-          if (eyeDist < 6) return null;
-
-          // Step 1: Align upright FIRST around eye midpoint so head tilt never doubles on mirror
-          const angle = Math.atan2(dy, dx);
-          const size = 48;
-          const desiredEyeDist = size * 0.38 * eyeScaleFactor;
-          const sc = desiredEyeDist / eyeDist;
-          const alignedCanvas = document.createElement("canvas");
-          alignedCanvas.width = size;
-          alignedCanvas.height = size;
-          const actx = alignedCanvas.getContext("2d");
-          actx.translate(size * 0.5, size * 0.36);
-          actx.rotate(-angle);
-          actx.scale(sc, sc);
-          actx.translate(-(lx + rx) / 2, -(ly + ry) / 2);
-          actx.drawImage(img, 0, 0);
-
-          let targetCanvas = alignedCanvas;
-          if (flipH) {
-            const flipCanvas = document.createElement("canvas");
-            flipCanvas.width = size;
-            flipCanvas.height = size;
-            const fctx = flipCanvas.getContext("2d");
-            fctx.translate(size, 0);
-            fctx.scale(-1, 1);
-            fctx.drawImage(alignedCanvas, 0, 0);
-            targetCanvas = flipCanvas;
-          }
-
-          const sig = this._extractCanvasToSignature(targetCanvas);
-          if (!sig) return null;
-          const geo = this._extractLandmarkGeometry(lm, W, H, flipH);
-          if (geo) sig.geo = geo;
-          const eyeSig = this._extractPeriocularSignature(targetCanvas, lm, W, H, flipH);
-          if (eyeSig) sig.eye = eyeSig;
-          return sig;
-        },
-        _detectLandmarksOriented(lmDetector, img, allowRotations = true) {
-          const res0 = lmDetector.detect(img);
-          if (res0 && res0.faceLandmarks && res0.faceLandmarks.length > 0) {
-            return { landmarks: res0.faceLandmarks, sourceEl: img };
-          }
-          if (!allowRotations) return { landmarks: [], sourceEl: img };
-          for (const deg of [-90, 90, 180]) {
-            const rot = document.createElement("canvas");
-            const swap = Math.abs(deg) === 90;
-            rot.width = swap ? img.height : img.width;
-            rot.height = swap ? img.width : img.height;
-            const rctx = rot.getContext("2d");
-            rctx.translate(rot.width / 2, rot.height / 2);
-            rctx.rotate((deg * Math.PI) / 180);
-            rctx.drawImage(img, -img.width / 2, -img.height / 2);
-            const rRes = lmDetector.detect(rot);
-            if (rRes && rRes.faceLandmarks && rRes.faceLandmarks.length > 0) {
-              return { landmarks: rRes.faceLandmarks, sourceEl: rot };
-            }
-          }
-          return { landmarks: [], sourceEl: img };
-        },
-        async _detectFaceRegions(img, maxBoxes = 2) {
-          const picked = [];
-          const w = img.width;
-          const h = img.height;
-
-          // 1) Native FaceDetector when browser provides it
-          if (typeof window.FaceDetector === "function") {
-            try {
-              const fd = new window.FaceDetector({ fastMode: true, maxDetectedFaces: 3 });
-              const faces = await fd.detect(img);
-              if (faces && faces.length > 0) {
-                faces.sort((a, b) => (b.boundingBox.width * b.boundingBox.height) - (a.boundingBox.width * a.boundingBox.height));
-                for (const f of faces.slice(0, maxBoxes)) {
-                  const b = f.boundingBox;
-                  const pad = Math.min(b.width, b.height) * 0.06;
-                  picked.push([
-                    Math.max(0, b.x + pad),
-                    Math.max(0, b.y + pad),
-                    Math.max(16, b.width - pad * 2),
-                    Math.max(16, b.height - pad * 2),
-                  ]);
-                }
-              }
-            } catch (_) {}
-          }
-
-          // 2) Strict Skin-Chromaticity + Eye-Band Integral-Image Face Locator (offline & real-scene resilient)
-          const scale = Math.min(1.0, 140 / Math.max(w, h));
-          const dw = Math.max(32, Math.round(w * scale));
-          const dh = Math.max(32, Math.round(h * scale));
-          const c = document.createElement("canvas");
-          c.width = dw;
-          c.height = dh;
-          c.getContext("2d").drawImage(img, 0, 0, dw, dh);
-          const px = c.getContext("2d").getImageData(0, 0, dw, dh).data;
-
-          const n = dw * dh;
-          const gray = new Float32Array(n);
-          const skin = new Float32Array(n);
-          for (let i = 0; i < n; i++) {
-            const r = px[i * 4];
-            const g = px[i * 4 + 1];
-            const b = px[i * 4 + 2];
-            gray[i] = 0.299 * r + 0.587 * g + 0.114 * b;
-            const cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b;
-            const cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b;
-            if (cb >= 80 && cb <= 127 && cr >= 137 && cr <= 176 && r > g + 6 && r > b + 14) {
-              skin[i] = 1;
-            }
-          }
-
-          const stride = dw + 1;
-          const lumInt = new Float64Array(stride * (dh + 1));
-          const skinInt = new Float64Array(stride * (dh + 1));
-          const edgeInt = new Float64Array(stride * (dh + 1));
-          for (let y = 0; y < dh; y++) {
-            let rLum = 0;
-            let rSkin = 0;
-            let rEdge = 0;
-            for (let x = 0; x < dw; x++) {
-              const idx = y * dw + x;
-              const gx = x > 0 ? Math.abs(gray[idx] - gray[idx - 1]) : 0;
-              const gy = y > 0 ? Math.abs(gray[idx] - gray[idx - dw]) : 0;
-              const ed = Math.min(50, gx + gy) / 50;
-              rLum += gray[idx];
-              rSkin += skin[idx];
-              rEdge += ed;
-              const p = (y + 1) * stride + (x + 1);
-              lumInt[p] = lumInt[p - stride] + rLum;
-              skinInt[p] = skinInt[p - stride] + rSkin;
-              edgeInt[p] = edgeInt[p - stride] + rEdge;
-            }
-          }
-          const boxMean = (intArr, x1, y1, x2, y2) => {
-            const area = Math.max(1, (x2 - x1) * (y2 - y1));
-            const sum = intArr[y2 * stride + x2] - intArr[y1 * stride + x2] - intArr[y2 * stride + x1] + intArr[y1 * stride + x1];
-            return sum / area;
-          };
-
-          const m = Math.min(dw, dh);
-          const cands = [];
-          for (const sc of [0.30, 0.40, 0.52, 0.66, 0.80]) {
-            const s = Math.max(20, Math.round(m * sc));
-            const step = Math.max(3, Math.round(s * 0.12));
-            for (let y = 0; y <= dh - s; y += step) {
-              for (let x = 0; x <= dw - s; x += step) {
-                const eAvg = boxMean(edgeInt, x, y, x + s, y + s);
-                if (eAvg < 0.03) continue;
-                const ey1 = y + Math.round(s * 0.22);
-                const ey2 = y + Math.round(s * 0.46);
-                const cy1 = ey2;
-                const cy2 = y + Math.round(s * 0.68);
-                const ex1 = x + Math.round(s * 0.18);
-                const ex2 = x + Math.round(s * 0.82);
-
-                const skIn = boxMean(skinInt, ex1, y + Math.round(s * 0.18), ex2, y + Math.round(s * 0.86));
-                const skAll = boxMean(skinInt, x, y, x + s, y + s);
-                const skFocus = skIn - 0.35 * Math.max(0, skAll - skIn);
-
-                const eyeEdge = boxMean(edgeInt, ex1, ey1, ex2, ey2);
-                const eyeLum = boxMean(lumInt, ex1, ey1, ex2, ey2);
-                const cheekLum = boxMean(lumInt, x + Math.round(s * 0.22), cy1, x + Math.round(s * 0.78), cy2);
-
-                const midX = x + Math.floor(s / 2);
-                const leftLum = boxMean(lumInt, ex1, ey1, midX, y + Math.round(s * 0.78));
-                const rightLum = boxMean(lumInt, midX, ey1, ex2, y + Math.round(s * 0.78));
-                const sym = 1.0 - Math.min(1.0, Math.abs(leftLum - rightLum) / 40.0);
-                const contrastBonus = Math.max(0.0, (cheekLum - eyeLum) / 30.0);
-                const edgeSweet = Math.min(eyeEdge, 0.28);
-
-                const score = (skFocus * 3.8) + (edgeSweet * 1.4) + (0.55 * contrastBonus) + (0.5 * sym);
-                cands.push({ score, x: x / scale, y: y / scale, w: s / scale, h: s / scale });
-              }
-            }
-          }
-          cands.sort((a, b) => b.score - a.score);
-          for (const cand of cands) {
-            const distinct = picked.every(([px0, py0, pw0]) =>
-              Math.abs(cand.x - px0) > cand.w * 0.35 ||
-              Math.abs(cand.y - py0) > cand.h * 0.35 ||
-              Math.abs(cand.w - pw0) > cand.w * 0.25
-            );
-            if (distinct) {
-              picked.push([cand.x, cand.y, cand.w, cand.h]);
-              if (picked.length >= maxBoxes) break;
-            }
-          }
-          return picked;
-        },
-        _expandZoomBoxes(boxes, w, h) {
-          const crops = [];
-          for (const [bx, by, bw, bh] of boxes) {
-            for (const z of [0.90, 1.05, 1.22]) {
-              const nw = bw * z;
-              const nh = bh * z;
-              const nx = Math.max(0, Math.min(w - nw, bx - (nw - bw) / 2));
-              const ny = Math.max(0, Math.min(h - nh, by - (nh - bh) / 2));
-              crops.push([nx, ny, nw, nh]);
-            }
-          }
-          return crops;
-        },
-        async extractPortraitSignatures(dataUrl) {
-          const img = await this._loadImage(dataUrl);
-          if (!img) return [];
-          const w = img.width;
-          const h = img.height;
-          const sigs = [];
-
-          // 1) MediaPipe 478-Landmark + SFace 128-D Deep Neural Embedding (ignores shirts, caps, backgrounds)
-          const lmDetector = await this._getLandmarker();
-          if (lmDetector) {
-            try {
-              const det = this._detectLandmarksOriented(lmDetector, img, true);
-              if (!det.landmarks || det.landmarks.length === 0) {
-                throw new Error("No clear face detected in the uploaded photograph. Use clear front lighting.");
-              }
-              let maxSpan = -1;
-              let bestLm = det.landmarks[0];
-              for (const cand of det.landmarks) {
-                const sp = Math.hypot(cand[263].x - cand[33].x, cand[263].y - cand[33].y);
-                if (sp > maxSpan) { maxSpan = sp; bestLm = cand; }
-              }
-              const fgFaces = det.landmarks.filter((cand) => Math.hypot(cand[263].x - cand[33].x, cand[263].y - cand[33].y) >= maxSpan * 0.42);
-              if (fgFaces.length > 1) {
-                throw new Error(`Multiple faces detected (${fgFaces.length}). Only the registering student should appear in foreground.`);
-              }
-              const sfaceEmbs = await this._extractSFaceEmbeddings(det.sourceEl, bestLm);
-              for (const sf of sfaceEmbs) sigs.push({ sface: sf });
-              for (const sc of [0.94, 1.0, 1.08]) {
-                for (const fl of [false, true]) {
-                  const s = this._extractLandmarkSignature(det.sourceEl, bestLm, fl, sc);
-                  if (s) sigs.push(s);
-                }
-              }
-            } catch (err) {
-              if (err && /No clear face|Multiple faces/.test(err.message)) throw err;
-            }
-          }
-
-          // 2) Pure-JS Skin-First + Zoom-Expanded Fallback Signatures
-          const topBoxes = await this._detectFaceRegions(img, 1);
-          const zoomBoxes = this._expandZoomBoxes(topBoxes, w, h);
-          for (const [sx, sy, sw, sh] of zoomBoxes) {
-            for (const fl of [false, true]) {
-              const s = this._extractCropSignature(img, sx, sy, sw, sh, fl);
-              if (s) sigs.push(s);
-            }
-          }
-          if (sigs.length < 4) {
-            const minDim = Math.min(w, h);
-            for (const [sc, dy] of [[0.54, -0.14], [0.74, 0.0]]) {
-              const sz = minDim * sc;
-              const x = (w - sz) / 2;
-              const y = Math.max(0, Math.min(h - sz, (h - sz) / 2 + h * dy));
-              for (const fl of [false, true]) {
-                const s = this._extractCropSignature(img, x, y, sz, sz, fl);
-                if (s) sigs.push(s);
-              }
-            }
-          }
-          return sigs;
-        },
-        async extractProbeSignatures(dataUrl) {
-          const img = await this._loadImage(dataUrl);
-          if (!img) return [];
-          const w = img.width;
-          const h = img.height;
-          const sigs = [];
-
-          const lmDetector = await this._getLandmarker();
-          if (lmDetector) {
-            try {
-              const det = this._detectLandmarksOriented(lmDetector, img, true);
-              if (det.landmarks.length > 0) {
-                let bestLm = det.landmarks[0];
-                if (det.landmarks.length > 1) {
-                  let maxSpan = -1;
-                  for (const cand of det.landmarks) {
-                    const span = Math.abs(cand[263].x - cand[33].x);
-                    if (span > maxSpan) { maxSpan = span; bestLm = cand; }
-                  }
-                }
-                for (const sf of await this._extractSFaceEmbeddings(det.sourceEl, bestLm)) {
-                  sigs.push({ sface: sf });
-                }
-                for (const fl of [false, true]) {
-                  const s = this._extractLandmarkSignature(det.sourceEl, bestLm, fl, 1.0);
-                  if (s) sigs.push(s);
-                }
-              }
-            } catch (_) {}
-          }
-
-          const topBoxes = await this._detectFaceRegions(img, 1);
-          const zoomBoxes = this._expandZoomBoxes(topBoxes, w, h);
-          for (const [sx, sy, sw, sh] of zoomBoxes) {
-            for (const fl of [false, true]) {
-              const s = this._extractCropSignature(img, sx, sy, sw, sh, fl);
-              if (s) sigs.push(s);
-            }
-          }
-          if (!sigs.length) {
-            const minDim = Math.min(w, h);
-            for (const [sc, dy] of [[0.60, -0.04], [0.80, 0.0]]) {
-              const sz = minDim * sc;
-              const x = (w - sz) / 2;
-              const y = Math.max(0, Math.min(h - sz, (h - sz) / 2 + h * dy));
-              for (const fl of [false, true]) {
-                const s = this._extractCropSignature(img, x, y, sz, sz, fl);
-                if (s) sigs.push(s);
-              }
-            }
-          }
-          return sigs;
-        },
-        cosineSimilarity(a, b) {
-          if (!a || !b || a.length !== b.length) return -1;
-          let dot = 0;
-          for (let i = 0; i < a.length; i++) dot += a[i] * b[i];
-          return dot;
-        },
-        compareSignatures(sigA, sigB) {
-          const gSim = this.cosineSimilarity(sigA.g, sigB.g);
-          const eSim = this.cosineSimilarity(sigA.e, sigB.e);
-          let eyeScore = -1;
-          if (sigA.eye && sigB.eye) {
-            const eg = this.cosineSimilarity(sigA.eye.g, sigB.eye.g);
-            const ee = this.cosineSimilarity(sigA.eye.e, sigB.eye.e);
-            const egeo = (sigA.eye.geo && sigB.eye.geo) ? this.cosineSimilarity(sigA.eye.geo, sigB.eye.geo) : (0.5 * eg + 0.5 * ee);
-            eyeScore = 0.42 * egeo + 0.30 * eg + 0.28 * ee;
-          }
-          if (sigA.geo && sigB.geo && sigA.h && sigB.h) {
-            const geoSim = this.cosineSimilarity(sigA.geo, sigB.geo);
-            const hSim = this.cosineSimilarity(sigA.h, sigB.h);
-            const fullScore = 0.34 * geoSim + 0.24 * gSim + 0.21 * eSim + 0.21 * hSim;
-            return { score: Math.max(fullScore, eyeScore >= 0.80 ? eyeScore : -1), fullScore, eyeScore, hasGeo: true };
-          }
-          if (sigA.h && sigB.h) {
-            const hSim = this.cosineSimilarity(sigA.h, sigB.h);
-            return { score: 0.42 * gSim + 0.30 * eSim + 0.28 * hSim, fullScore: 0, eyeScore: -1, hasGeo: false };
-          }
-          return { score: 0.58 * gSim + 0.42 * eSim, fullScore: 0, eyeScore: -1, hasGeo: false };
-        },
-        async matchCameraFrame(imageDataUrl) {
-          const students = readLS(LS_KEYS.students, []);
-          if (!students.length) {
-            return { status: "untrained", message: "No registered students yet. Ask a teacher to register students first.", student: null };
-          }
-          const probes = await this.extractProbeSignatures(imageDataUrl);
-          if (!probes.length) {
-            return { status: "no_face", message: "Blank or low-contrast camera frame. Look clearly at the camera in good lighting.", student: null };
-          }
-          const probeSface = probes.filter((p) => Array.isArray(p.sface));
-          let bestStu = null;
-          let bestScore = -1;
-          let bestMode = "fallback";
-          let updatedCache = false;
-
-          for (const stu of students) {
-            let sigs = stu.cv_v === 6 && Array.isArray(stu.face_signatures) && stu.face_signatures.length ? stu.face_signatures : null;
-            if (!sigs && stu.photo_data_url) {
-              try {
-                sigs = await this.extractPortraitSignatures(stu.photo_data_url);
-                if (sigs.length) { stu.face_signatures = sigs.slice(0, 14); stu.cv_v = 6; updatedCache = true; }
-              } catch (_) {}
-            }
-            if (!sigs || !sigs.length) continue;
-
-            const stuSface = sigs.filter((s) => Array.isArray(s.sface));
-            let stuBest = -1;
-            let stuMode = "fallback";
-            if (probeSface.length && stuSface.length) {
-              // Deep Neural 128-D SFace matching ONLY (never let lighting/pixel heuristics confuse classmates)
-              for (const p of probeSface) {
-                for (const s of stuSface) {
-                  const c = this.cosineSimilarity(p.sface, s.sface);
-                  if (c > stuBest) stuBest = c;
-                }
-              }
-              stuMode = "sface";
-            } else {
-              for (const pSig of probes) {
-                if (pSig.sface) continue;
-                for (const sSig of sigs) {
-                  if (sSig.sface || Array.isArray(sSig) || !sSig.g || sSig.g.length !== pSig.g.length) continue;
-                  const { score, hasGeo } = this.compareSignatures(pSig, sSig);
-                  if (score > stuBest) {
-                    stuBest = score;
-                    stuMode = hasGeo ? "geo" : "fallback";
-                  }
-                }
-              }
-            }
-            if (stuBest > bestScore) { bestScore = stuBest; bestStu = stu; bestMode = stuMode; }
-          }
-          if (updatedCache) writeLS(LS_KEYS.students, students);
-
-          const unkCut = bestMode === "sface" ? 0.34 : bestMode === "geo" ? 0.72 : 0.58;
-          const recCut = bestMode === "sface" ? 0.40 : bestMode === "geo" ? 0.79 : 0.66;
-          if (!bestStu || bestScore < unkCut) {
-            return { status: "unknown", message: "Unknown Face", student: null, similarity: Number(bestScore.toFixed(2)) };
-          }
-          if (bestScore < recCut) {
-            return { status: "uncertain", message: "Unable to verify face automatically. Please ask your teacher to verify manually.", student: bestStu, similarity: Number(bestScore.toFixed(2)) };
-          }
-          return { status: "recognized", message: "Face Matched", student: bestStu, similarity: Number(bestScore.toFixed(2)) };
-        },
-        async verifyFace(p) {
-          this.requireSession();
-          const match = await this.matchCameraFrame(p.image);
-          if (match.status !== "recognized") {
-            return {
-              status: match.status,
-              message: match.message,
-              distance: match.similarity !== undefined ? `${Math.round(match.similarity * 100)}% match` : null,
-              student: match.student ? serializeStaticStudent(match.student) : null,
-              record: null,
-            };
-          }
-          const stu = match.student;
-          const sessionName = p.session_name || this.getSettingsObj().default_session || "Morning";
-          const today = todayISO();
-          const attendance = readLS(LS_KEYS.attendance, []);
-          const existing = attendance.find((a) => a.student_id === stu.student_id && a.attendance_date === today && a.session_name === sessionName);
-          if (existing) {
-            return { status: "already_marked", message: "Attendance Already Recorded", distance: `${Math.round(match.similarity * 100)}% match`, student: serializeStaticStudent(stu), record: existing };
-          }
-          const rec = {
-            attendance_id: Date.now(),
-            student_id: stu.student_id,
-            attendance_date: today,
-            attendance_time: new Date().toTimeString().slice(0, 8),
-            status: "Present",
-            attendance_method: "AI",
-            session_name: sessionName,
-          };
-          attendance.unshift(rec);
-          writeLS(LS_KEYS.attendance, attendance);
-          return { status: "success", message: "Attendance Marked Successfully", distance: `${Math.round(match.similarity * 100)}% match`, student: serializeStaticStudent(stu), record: rec };
-        },
-        async studentGiveAttendance(p) {
-          const match = await this.matchCameraFrame(p.image);
-          if (match.status !== "recognized") {
-            return {
-              status: match.status,
-              message: match.message,
-              student: null,
-              record: null,
-            };
-          }
-          const stu = match.student;
-          const sessionName = p.session_name || this.getSettingsObj().default_session || "Morning";
-          const today = todayISO();
-          const attendance = readLS(LS_KEYS.attendance, []);
-          const existing = attendance.find((a) => a.student_id === stu.student_id && a.attendance_date === today && a.session_name === sessionName);
-          if (existing) {
-            return {
-              status: "already_marked",
-              message: "Attendance Already Recorded",
-              student: { student_name: stu.student_name, roll_number: stu.roll_number, class_name: stu.class_name, section: stu.section },
-              record: existing,
-            };
-          }
-          const rec = {
-            attendance_id: Date.now(),
-            student_id: stu.student_id,
-            attendance_date: today,
-            attendance_time: new Date().toTimeString().slice(0, 8),
-            status: "Present",
-            attendance_method: "AI",
-            session_name: sessionName,
-          };
-          attendance.unshift(rec);
-          writeLS(LS_KEYS.attendance, attendance);
-          return {
-            status: "success",
-            message: "Attendance Marked Successfully",
-            student: { student_name: stu.student_name, roll_number: stu.roll_number, class_name: stu.class_name, section: stu.section },
-            record: rec,
-          };
-        },
-        markManual(p) {
-          this.requireSession();
-          const attendance = readLS(LS_KEYS.attendance, []);
-          const targetDate = p.attendance_date || todayISO();
-          const sessionName = p.session_name || "Morning";
-          const idx = attendance.findIndex((a) => a.student_id === p.student_id && a.attendance_date === targetDate && a.session_name === sessionName);
-          if (idx !== -1) {
-            attendance[idx].status = p.status;
-            attendance[idx].attendance_method = "Manual";
-            writeLS(LS_KEYS.attendance, attendance);
-            return { record: attendance[idx], updated: true };
-          }
-          const rec = {
-            attendance_id: Date.now(),
-            student_id: p.student_id,
-            attendance_date: targetDate,
-            attendance_time: new Date().toTimeString().slice(0, 8),
-            status: p.status,
-            attendance_method: "Manual",
-            session_name: sessionName,
-          };
-          attendance.unshift(rec);
-          writeLS(LS_KEYS.attendance, attendance);
-          return { record: rec, updated: false };
-        },
-        getAttendance(params = {}) {
-          this.requireSession();
-          const students = readLS(LS_KEYS.students, []);
-          const q = (params.search || "").trim().toLowerCase();
-          const rows = readLS(LS_KEYS.attendance, []).map((r) => {
-            const s = students.find((x) => x.student_id === r.student_id) || {};
-            return { ...r, student_name: s.student_name || "Deleted", roll_number: s.roll_number || "-", class_name: s.class_name || "-", section: s.section || "" };
-          }).filter((r) => {
-            if (params.date && r.attendance_date !== params.date) return false;
-            if (params.class_name && params.class_name !== "All" && r.class_name !== params.class_name) return false;
-            if (params.section && params.section !== "All" && r.section !== params.section) return false;
-            if (params.status && params.status !== "All" && r.status !== params.status) return false;
-            if (q && !`${r.student_name} ${r.roll_number}`.toLowerCase().includes(q)) return false;
-            return true;
-          });
-          return { records: rows };
-        },
-        getReports(params = {}) {
-          this.requireSession();
-          const students = readLS(LS_KEYS.students, []).filter((s) =>
-            (!params.class_name || params.class_name === "All" || s.class_name === params.class_name) &&
-            (!params.section || params.section === "All" || s.section === params.section)
-          );
-          const ids = new Set(students.map((s) => s.student_id));
-          const start = params.start_date || todayISO();
-          const end = params.end_date || todayISO();
-          const inRange = readLS(LS_KEYS.attendance, []).filter((a) => a.attendance_date >= start && a.attendance_date <= end && ids.has(a.student_id));
-          const status_counts = { Present: 0, "Manually Verified": 0, Absent: 0 };
-          const method_counts = { AI: 0, Manual: 0 };
-          inRange.forEach((r) => {
-            status_counts[r.status] = (status_counts[r.status] || 0) + 1;
-            method_counts[r.attendance_method] = (method_counts[r.attendance_method] || 0) + 1;
-          });
-
-          const type = params.type || "daily";
-          if (["daily", "weekly", "monthly"].includes(type)) {
-            const titles = { daily: "Daily Attendance Report", weekly: "Weekly Attendance Overview", monthly: "Monthly Attendance Report" };
-            return {
-              title: titles[type],
-              columns: ["Student Name", "Roll No.", "Class", "Section", "Date", "Time", "Status", "Method", "Session"],
-              rows: inRange.map((r) => {
-                const s = students.find((x) => x.student_id === r.student_id) || {};
-                return [s.student_name || "-", s.roll_number || "-", s.class_name || "-", s.section || "-", r.attendance_date, r.attendance_time, r.status, r.attendance_method, r.session_name];
-              }),
-              charts: { status_counts, method_counts },
-            };
-          }
-          if (type === "student" || type === "class") {
-            const appMap = {};
-            inRange.forEach((a) => {
-              const s = students.find((x) => x.student_id === a.student_id);
-              if (!s) return;
-              const k = `${s.class_name}|${s.section}`;
-              if (!appMap[k]) appMap[k] = new Set();
-              appMap[k].add(a.attendance_date);
-            });
-            const stuRows = students.map((s) => {
-              const k = `${s.class_name}|${s.section}`;
-              const app = appMap[k] ? appMap[k].size : 0;
-              const pres = new Set(inRange.filter((a) => a.student_id === s.student_id && (a.status === "Present" || a.status === "Manually Verified")).map((a) => a.attendance_date)).size;
-              return { s, pres, app, ab: Math.max(app - pres, 0), pct: app > 0 ? (pres / app) * 100 : 0 };
-            });
-            if (type === "student") {
-              return {
-                title: "Student-Wise Attendance Report",
-                columns: ["Student Name", "Roll No.", "Class", "Section", "Present Days", "Applicable Days", "Absent Days", "Attendance %"],
-                rows: stuRows.map((r) => [r.s.student_name, r.s.roll_number, r.s.class_name, r.s.section, r.pres, r.app, r.ab, `${r.pct.toFixed(2)}%`]),
-                charts: { status_counts, method_counts },
-              };
-            }
-            const grp = {};
-            stuRows.forEach((r) => {
-              const k = `${r.s.class_name}|${r.s.section}`;
-              if (!grp[k]) grp[k] = { cls: r.s.class_name, sec: r.s.section, count: 0, pres: 0, app: 0 };
-              grp[k].count += 1; grp[k].pres += r.pres; grp[k].app += r.app;
-            });
-            return {
-              title: "Class-Wise Attendance Report",
-              columns: ["Class", "Section", "Students", "Present Student-Days", "Applicable Student-Days", "Average %"],
-              rows: Object.values(grp).map((g) => [g.cls, g.sec, g.count, g.pres, g.app, `${g.app > 0 ? ((g.pres / g.app) * 100).toFixed(2) : "0.00"}%`]),
-              charts: { status_counts, method_counts },
-            };
-          }
-          if (type === "present") {
-            const pRows = inRange.filter((r) => r.attendance_date === end && (r.status === "Present" || r.status === "Manually Verified"));
-            return {
-              title: `Present Students (${end})`,
-              columns: ["Student Name", "Roll No.", "Class", "Section", "Time", "Status", "Method"],
-              rows: pRows.map((r) => {
-                const s = students.find((x) => x.student_id === r.student_id) || {};
-                return [s.student_name || "-", s.roll_number || "-", s.class_name || "-", s.section || "-", r.attendance_time, r.status, r.attendance_method];
-              }),
-              charts: { status_counts, method_counts },
-            };
-          }
-          const presentIds = new Set(inRange.filter((r) => r.attendance_date === end && (r.status === "Present" || r.status === "Manually Verified")).map((r) => r.student_id));
-          return {
-            title: `Absent Students (${end})`,
-            columns: ["Student Name", "Roll No.", "Class", "Section", "Contact", "Status"],
-            rows: students.filter((s) => !presentIds.has(s.student_id)).map((s) => [s.student_name, s.roll_number, s.class_name, s.section, s.contact_number || "-", "Absent / Unmarked"]),
-            charts: { status_counts, method_counts },
-          };
-        },
-        getSettings() {
-          this.requireSession();
-          const s = this.getSettingsObj();
-          return { settings: { default_session: s.default_session, confidence_threshold: s.confidence_threshold, uncertain_threshold: s.uncertain_threshold, has_signup_code: Boolean(s.teacher_signup_code_hash) } };
-        },
-        async saveSettings(p) {
-          this.requireSession();
-          const s = this.getSettingsObj();
-          if (p.default_session) s.default_session = p.default_session;
-          if (p.confidence_threshold !== undefined) s.confidence_threshold = Number(p.confidence_threshold);
-          if (p.uncertain_threshold !== undefined) s.uncertain_threshold = Number(p.uncertain_threshold);
-          if (p.clear_signup_code) s.teacher_signup_code_hash = "";
-          else if (p.teacher_signup_code) s.teacher_signup_code_hash = await hashSecret(String(p.teacher_signup_code).trim());
-          writeLS(LS_KEYS.settings, s);
-          return this.getSettings();
-        },
-      };
 
       const ApiClient = {
         async detectBackend(customBaseUrl = null) {
-          const base = (customBaseUrl !== null ? customBaseUrl : (localStorage.getItem(LS_KEYS.apiUrl) || "")).replace(/\/$/, "");
+          const base = (customBaseUrl !== null ? customBaseUrl : (localStorage.getItem(UI_PREFS_KEY) || "")).replace(/\/$/, "");
           state.apiBaseUrl = base;
           try {
             const resp = await fetch(`${base}/api/health`, { credentials: base ? "include" : "same-origin" });
@@ -2796,16 +1445,19 @@
             if (resp.ok && ct.includes("application/json")) {
               const data = await resp.json().catch(() => null);
               if (data && data.ok === true) {
-                state.backendMode = "flask";
+                state.backendConnected = true;
                 return true;
               }
             }
           } catch (_) {}
-          state.backendMode = "static";
+          state.backendConnected = false;
           return false;
         },
 
         async request(endpoint, options = {}) {
+          if (!state.backendConnected) {
+            throw new Error("Central backend server is offline. Please start the Flask server or connect a valid Backend URL.");
+          }
           const base = state.apiBaseUrl.replace(/\/$/, "");
           const method = (options.method || "GET").toUpperCase();
           const headers = { ...(options.headers || {}) };
@@ -2829,36 +1481,41 @@
             throw new Error(data.error || "Session expired.");
           }
           if (!resp.ok) {
-            throw new Error(data.error || `Request failed (${resp.status})`);
+            const err = new Error(data.error || `Request failed (${resp.status})`);
+            err.status = resp.status;
+            err.payload = data;
+            throw err;
           }
           if (data.csrf_token) state.csrfToken = data.csrf_token;
           return data;
         },
 
-        authStatus: () => (state.backendMode === "static" ? StaticBackend.authStatus() : ApiClient.request("/api/auth/status")),
-        registerTeacher: (p) => (state.backendMode === "static" ? StaticBackend.registerTeacher(p) : ApiClient.request("/api/auth/register", { method: "POST", body: JSON.stringify(p) })),
-        login: (p) => (state.backendMode === "static" ? StaticBackend.login(p) : ApiClient.request("/api/auth/login", { method: "POST", body: JSON.stringify(p) })),
-        logout: () => (state.backendMode === "static" ? StaticBackend.logout() : ApiClient.request("/api/auth/logout", { method: "POST" })),
-        createColleague: (p) => (state.backendMode === "static" ? StaticBackend.createColleague(p) : ApiClient.request("/api/auth/teachers", { method: "POST", body: JSON.stringify(p) })),
-        updateProfile: (p) => (state.backendMode === "static" ? StaticBackend.updateProfile(p) : ApiClient.request("/api/auth/profile", { method: "PUT", body: JSON.stringify(p) })),
-        updatePassword: (p) => (state.backendMode === "static" ? StaticBackend.updatePassword(p) : ApiClient.request("/api/auth/password", { method: "PUT", body: JSON.stringify(p) })),
+        authStatus: () => ApiClient.request("/api/auth/status"),
+        registerTeacher: (p) => ApiClient.request("/api/auth/register", { method: "POST", body: JSON.stringify(p) }),
+        login: (p) => ApiClient.request("/api/auth/login", { method: "POST", body: JSON.stringify(p) }),
+        logout: () => ApiClient.request("/api/auth/logout", { method: "POST" }),
+        createColleague: (p) => ApiClient.request("/api/auth/teachers", { method: "POST", body: JSON.stringify(p) }),
+        updateProfile: (p) => ApiClient.request("/api/auth/profile", { method: "PUT", body: JSON.stringify(p) }),
+        updatePassword: (p) => ApiClient.request("/api/auth/password", { method: "PUT", body: JSON.stringify(p) }),
 
-        getDashboard: () => (state.backendMode === "static" ? Promise.resolve(StaticBackend.getDashboard()) : ApiClient.request("/api/dashboard")),
-        getStudents: (params = {}) => (state.backendMode === "static" ? Promise.resolve(StaticBackend.getStudents(params)) : ApiClient.request(`/api/students?${new URLSearchParams(params).toString()}`)),
-        registerStudent: (p) => (state.backendMode === "static" ? StaticBackend.registerStudent(p) : ApiClient.request("/api/students", { method: "POST", body: JSON.stringify(p) })),
-        updateStudent: (id, p) => (state.backendMode === "static" ? StaticBackend.updateStudent(id, p) : ApiClient.request(`/api/students/${id}`, { method: "PUT", body: JSON.stringify(p) })),
-        deleteStudent: (id) => (state.backendMode === "static" ? Promise.resolve(StaticBackend.deleteStudent(id)) : ApiClient.request(`/api/students/${id}`, { method: "DELETE" })),
+        getDashboard: () => ApiClient.request("/api/dashboard"),
+        getStudents: (params = {}) => ApiClient.request(`/api/students?${new URLSearchParams(params).toString()}`),
+        registerStudent: (p) => ApiClient.request("/api/students", { method: "POST", body: JSON.stringify(p) }),
+        updateStudent: (id, p) => ApiClient.request(`/api/students/${id}`, { method: "PUT", body: JSON.stringify(p) }),
+        deleteStudent: (id) => ApiClient.request(`/api/students/${id}`, { method: "DELETE" }),
+        importLegacyStudents: (students) => ApiClient.request("/api/students/import-legacy", { method: "POST", body: JSON.stringify({ students }) }),
 
-        verifyFace: (p) => (state.backendMode === "static" ? StaticBackend.verifyFace(p) : ApiClient.request("/api/attendance/verify-face", { method: "POST", body: JSON.stringify(p) })),
-        studentGiveAttendance: (p) => (state.backendMode === "static" ? StaticBackend.studentGiveAttendance(p) : ApiClient.request("/api/student-attendance/mark", { method: "POST", body: JSON.stringify(p) })),
-        studentKioskConfig: () => (state.backendMode === "static" ? Promise.resolve({ default_session: StaticBackend.getSettingsObj().default_session }) : ApiClient.request("/api/student-attendance/config")),
-        markManual: (p) => (state.backendMode === "static" ? Promise.resolve(StaticBackend.markManual(p)) : ApiClient.request("/api/attendance/manual", { method: "POST", body: JSON.stringify(p) })),
-        getAttendance: (params = {}) => (state.backendMode === "static" ? Promise.resolve(StaticBackend.getAttendance(params)) : ApiClient.request(`/api/attendance?${new URLSearchParams(params).toString()}`)),
+        verifyFace: (p) => ApiClient.request("/api/attendance/verify-face", { method: "POST", body: JSON.stringify(p) }),
+        lookupStudentByRoll: (roll_number) => ApiClient.request("/api/student-attendance/lookup", { method: "POST", body: JSON.stringify({ roll_number }) }),
+        studentGiveAttendance: (p) => ApiClient.request("/api/student-attendance/mark", { method: "POST", body: JSON.stringify(p) }),
+        studentKioskConfig: () => ApiClient.request("/api/student-attendance/config"),
+        markManual: (p) => ApiClient.request("/api/attendance/manual", { method: "POST", body: JSON.stringify(p) }),
+        getAttendance: (params = {}) => ApiClient.request(`/api/attendance?${new URLSearchParams(params).toString()}`),
 
-        getReports: (params = {}) => (state.backendMode === "static" ? Promise.resolve(StaticBackend.getReports(params)) : ApiClient.request(`/api/reports?${new URLSearchParams(params).toString()}`)),
-        getSettings: () => (state.backendMode === "static" ? Promise.resolve(StaticBackend.getSettings()) : ApiClient.request("/api/settings")),
-        saveSettings: (p) => (state.backendMode === "static" ? StaticBackend.saveSettings(p) : ApiClient.request("/api/settings", { method: "PUT", body: JSON.stringify(p) })),
-        retrainModel: () => (state.backendMode === "static" ? Promise.resolve({ trained_students: readLS(LS_KEYS.students, []).length }) : ApiClient.request("/api/settings/retrain", { method: "POST" })),
+        getReports: (params = {}) => ApiClient.request(`/api/reports?${new URLSearchParams(params).toString()}`),
+        getSettings: () => ApiClient.request("/api/settings"),
+        saveSettings: (p) => ApiClient.request("/api/settings", { method: "PUT", body: JSON.stringify(p) }),
+        retrainModel: () => ApiClient.request("/api/settings/retrain", { method: "POST" }),
       };
 
       /* =====================================================================
@@ -2872,18 +1529,62 @@
         return "";
       }
       function syncBackendModeUI() {
+        const connected = Boolean(state.backendConnected);
         const pill = document.getElementById("topbar-backend-pill");
         if (pill) {
-          if (state.backendMode === "flask") {
+          if (connected) {
             pill.className = "badge badge-success";
-            pill.innerHTML = `<span class="dot"></span> Live Flask Backend`;
+            pill.innerHTML = `<span class="dot"></span> Central Server Online`;
           } else {
-            pill.className = "badge badge-warning";
-            pill.innerHTML = `<span class="dot"></span> Static Host Mode`;
+            pill.className = "badge badge-danger";
+            pill.innerHTML = `<span class="dot"></span> Server Offline`;
           }
         }
-        const stuBox = document.getElementById("stu-att-static-box");
-        if (stuBox) stuBox.classList.toggle("hidden", state.backendMode === "flask");
+        const stuBox = document.getElementById("stu-att-offline-box");
+        if (stuBox) stuBox.classList.toggle("hidden", connected);
+        const landBox = document.getElementById("landing-offline-box");
+        if (landBox) landBox.classList.toggle("hidden", connected);
+        const authBox = document.getElementById("auth-offline-box");
+        if (authBox) authBox.classList.toggle("hidden", connected);
+      }
+
+      function openServerConnectModal() {
+        Modal.open({
+          title: "Connect Central Flask Server",
+          bodyHtml: `
+            <p style="font-size:0.86rem;color:var(--text-secondary);margin-bottom:12px;">
+              All student registrations, photographs, and attendance logs live on one shared Flask server so every device stays in sync.
+            </p>
+            <div class="form-group">
+              <label class="form-label" for="modal-api-url-input">Central Server URL (leave empty for same-origin)</label>
+              <input class="form-control" id="modal-api-url-input" type="url" value="${esc(state.apiBaseUrl || "")}" placeholder="https://your-service.onrender.com" />
+            </div>`,
+          footerHtml: `
+            <button type="button" class="btn btn-secondary btn-sm" id="modal-api-cancel">Cancel</button>
+            <button type="button" class="btn btn-primary btn-sm" id="modal-api-connect">Save &amp; Connect</button>`,
+        });
+        document.getElementById("modal-api-cancel").addEventListener("click", Modal.close);
+        document.getElementById("modal-api-connect").addEventListener("click", async () => {
+          const url = document.getElementById("modal-api-url-input").value.trim().replace(/\/$/, "");
+          if (url) localStorage.setItem(UI_PREFS_KEY, url);
+          else localStorage.removeItem(UI_PREFS_KEY);
+          const ok = await ApiClient.detectBackend(url);
+          syncBackendModeUI();
+          if (ok) {
+            Modal.close();
+            try {
+              const status = await ApiClient.authStatus();
+              state.csrfToken = status.csrf_token || "";
+              state.hasTeachers = Boolean(status.has_teachers);
+              state.requiresSignupCode = Boolean(status.requires_signup_code);
+              syncAuthModeUI();
+              if (status.authenticated && status.teacher) setAuthenticatedTeacher(status.teacher);
+            } catch (_) {}
+            showToast("Server Connected", "Connected to the central Smart Attendance server.", "success");
+          } else {
+            showToast("Connection Failed", "Could not reach /api/health on that server URL.", "danger");
+          }
+        });
       }
       function fileToOptimizedDataUrl(file, maxDim = 960) {
         return new Promise((resolve, reject) => {
@@ -2921,19 +1622,78 @@
           reader.readAsDataURL(file);
         });
       }
-      async function startCameraStream(videoEl) {
+      function mapCameraError(err) {
+        if (!err) return "Camera initialization failed.";
+        const name = err.name || "";
+        if (err.isCameraPolicyError) return err.message;
+        if (name === "NotAllowedError" || name === "PermissionDeniedError") {
+          return "Camera permission denied. Please allow camera access in your browser settings.";
+        }
+        if (name === "NotFoundError" || name === "DevicesNotFoundError") {
+          return "Camera not found on this device.";
+        }
+        if (name === "NotReadableError" || name === "TrackStartError" || name === "AbortError") {
+          return "Camera already in use by another app or tab.";
+        }
+        if (name === "OverconstrainedError" || name === "ConstraintNotSatisfiedError") {
+          return "Requested camera mode is not supported on this device.";
+        }
+        if (name === "SecurityError") {
+          return "Secure connection required. Camera access requires HTTPS.";
+        }
+        return err.message || "Camera initialization failed.";
+      }
+
+      async function startCameraStream(videoEl, facingMode = "user") {
+        const isLocal = location.hostname === "localhost" || location.hostname === "127.0.0.1" || location.hostname === "[::1]";
+        if (window.isSecureContext === false && !isLocal) {
+          const e = new Error("Secure connection required. Camera access works only over HTTPS or localhost.");
+          e.isCameraPolicyError = true;
+          throw e;
+        }
+        if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function") {
+          const e = new Error("Browser does not support camera access. You can use Take Photo / Upload Image instead.");
+          e.isCameraPolicyError = true;
+          throw e;
+        }
+
+        if (videoEl.srcObject) {
+          videoEl.srcObject.getTracks().forEach((t) => t.stop());
+          videoEl.srcObject = null;
+        }
+
+        videoEl.setAttribute("playsinline", "");
+        videoEl.setAttribute("muted", "");
+        videoEl.playsInline = true;
+        videoEl.muted = true;
+
         let stream;
         try {
-          stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } } });
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: facingMode, width: { ideal: 640 }, height: { ideal: 480 } },
+            audio: false,
+          });
         } catch (firstErr) {
           if (firstErr && (firstErr.name === "OverconstrainedError" || firstErr.name === "ConstraintNotSatisfiedError")) {
-            stream = await navigator.mediaDevices.getUserMedia({ video: true });
+            try {
+              stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode }, audio: false });
+            } catch (_secondErr) {
+              stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+            }
           } else {
             throw firstErr;
           }
         }
+
         videoEl.srcObject = stream;
-        await videoEl.play();
+        try {
+          await videoEl.play();
+        } catch (playErr) {
+          stream.getTracks().forEach((t) => t.stop());
+          videoEl.srcObject = null;
+          throw playErr;
+        }
+
         if (!videoEl.videoWidth) {
           await new Promise((res) => {
             const done = () => { videoEl.removeEventListener("loadedmetadata", done); res(); };
@@ -2942,6 +1702,30 @@
           });
         }
         return stream;
+      }
+
+      async function toggleCameraFacing(key, videoEl, updateUIFn, badgeEl) {
+        const nextFacing = state.cameraFacing[key] === "user" ? "environment" : "user";
+        state.cameraFacing[key] = nextFacing;
+        if (!state.streams[key]) {
+          showToast("Camera Selected", `Next start will use ${nextFacing === "user" ? "Front" : "Rear"} camera.`, "info");
+          return;
+        }
+        stopStream(key);
+        updateUIFn(false);
+        try {
+          const stream = await startCameraStream(videoEl, nextFacing);
+          state.streams[key] = stream;
+          updateUIFn(true);
+          showToast("Camera Switched", `Using ${nextFacing === "user" ? "Front" : "Rear"} camera.`, "success");
+        } catch (err) {
+          const msg = mapCameraError(err);
+          if (badgeEl) {
+            badgeEl.className = "badge badge-danger";
+            badgeEl.textContent = "Camera Error";
+          }
+          showToast("Camera Switch Failed", msg, "danger");
+        }
       }
       function _meanFrameBrightness(canvasEl) {
         const w = Math.min(64, canvasEl.width);
@@ -3035,10 +1819,19 @@
         stopStream("reg");
         stopStream("ai");
         stopStream("stuAtt");
+        ["reg-video", "ai-video", "stu-att-video"].forEach((id) => {
+          const v = document.getElementById(id);
+          if (v && v.srcObject) v.srcObject = null;
+        });
         updateRegCameraUI(false);
         updateAiCameraUI(false);
         updateStudentKioskCameraUI(false);
       }
+      window.addEventListener("beforeunload", stopAllCameras);
+      window.addEventListener("pagehide", stopAllCameras);
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) stopAllCameras();
+      });
 
       function switchTopView(viewName) {
         stopAllCameras();
@@ -3139,19 +1932,128 @@
       /* =====================================================================
          4B. STUDENT SELF-ATTENDANCE (GIVE ATTENDANCE) HANDLERS
          ===================================================================== */
+      function setKioskCameraEnabled(enabled) {
+        const startBtn = document.getElementById("stu-att-start-btn");
+        const switchBtn = document.getElementById("stu-att-switch-btn");
+        const verifyBtn = document.getElementById("stu-att-verify-btn");
+        const fileInput = document.getElementById("stu-att-file-input");
+        const fileLabel = document.getElementById("stu-att-file-label");
+        const running = Boolean(state.streams.stuAtt);
+        startBtn.disabled = !enabled || running;
+        switchBtn.disabled = !enabled;
+        verifyBtn.disabled = !enabled;
+        fileInput.disabled = !enabled;
+        if (fileLabel) {
+          fileLabel.style.opacity = enabled ? "1" : "0.55";
+          fileLabel.style.cursor = enabled ? "pointer" : "not-allowed";
+          fileLabel.style.pointerEvents = enabled ? "auto" : "none";
+        }
+        const sub = document.getElementById("stu-att-placeholder-sub");
+        if (sub) {
+          sub.textContent = enabled
+            ? "Tap \"Start Camera\" or \"Take Photo / Upload Image\" below."
+            : "Verify your Roll Number above to enable Start Camera.";
+        }
+      }
+
       function updateStudentKioskCameraUI(running) {
         document.getElementById("stu-att-video").classList.toggle("hidden", !running);
         document.getElementById("stu-att-guide").classList.toggle("hidden", !running);
         document.getElementById("stu-att-placeholder").classList.toggle("hidden", running);
-        document.getElementById("stu-att-start-btn").disabled = running;
+        document.getElementById("stu-att-start-btn").disabled = running || !state.kioskStudent;
         document.getElementById("stu-att-stop-btn").disabled = !running;
         const badge = document.getElementById("stu-att-cam-status");
         badge.className = running ? "badge badge-success" : "badge badge-neutral";
         badge.textContent = running ? "Camera Active" : "Camera Stopped";
       }
 
+      function resetKioskVerification(resetBanner = true) {
+        state.kioskStudent = null;
+        state.kioskMatches = [];
+        stopStream("stuAtt");
+        updateStudentKioskCameraUI(false);
+        setKioskCameraEnabled(false);
+        document.getElementById("stu-att-match-wrap").classList.add("hidden");
+        document.getElementById("stu-att-match-select").innerHTML = "";
+        if (resetBanner) {
+          const lb = document.getElementById("stu-att-lookup-banner");
+          lb.className = "alert alert-info";
+          lb.innerHTML = `<i data-lucide="info" style="width:16px;flex-shrink:0;margin-top:2px;"></i><div>Enter your Roll Number first so the central server verifies your registration and unlocks the camera.</div>`;
+          displayStudentKioskResult({
+            bannerClass: "",
+            title: "Waiting for Camera Check-In",
+            subtitle: "Verify your Roll Number, start camera, and capture your face.",
+            student: null,
+            badgeHtml: `<span class="badge badge-neutral">Pending</span>`,
+          });
+        }
+        refreshIcons();
+      }
+
+      function applySelectedKioskStudent(student) {
+        state.kioskStudent = student;
+        const lb = document.getElementById("stu-att-lookup-banner");
+        lb.className = "alert alert-success";
+        lb.innerHTML = `<i data-lucide="check-circle-2" style="width:16px;flex-shrink:0;margin-top:2px;"></i><div><strong>Verified Registration:</strong> ${esc(student.student_name)} &bull; Roll ${esc(student.roll_number)} &bull; ${esc(student.class_name)}-${esc(student.section)}. Camera is now unlocked.</div>`;
+        setKioskCameraEnabled(true);
+        displayStudentKioskResult({
+          bannerClass: "state-info",
+          title: "Ready for Face Verification",
+          subtitle: `Step 2: Capture your face to mark attendance as ${student.student_name}.`,
+          student,
+          badgeHtml: `<span class="badge badge-primary">Roll Verified</span>`,
+        });
+        refreshIcons();
+      }
+
+      async function verifyKioskRollNumber() {
+        const roll = document.getElementById("stu-att-roll-input").value.trim();
+        if (!roll) {
+          showToast("Roll Number Required", "Please enter your Roll Number first.", "warning");
+          return;
+        }
+        const btn = document.getElementById("stu-att-lookup-btn");
+        btn.disabled = true;
+        btn.innerHTML = `<span class="spinner"></span> Checking...`;
+        try {
+          const res = await ApiClient.lookupStudentByRoll(roll);
+          const matches = res.students || (res.student ? [res.student] : []);
+          state.kioskMatches = matches;
+          const wrap = document.getElementById("stu-att-match-wrap");
+          const sel = document.getElementById("stu-att-match-select");
+          if (matches.length > 1) {
+            wrap.classList.remove("hidden");
+            sel.innerHTML = matches.map((s) => `<option value="${s.student_id}">${esc(s.student_name)} (${esc(s.class_name)}-${esc(s.section)})</option>`).join("");
+          } else {
+            wrap.classList.add("hidden");
+            sel.innerHTML = "";
+          }
+          applySelectedKioskStudent(matches[0]);
+        } catch (err) {
+          resetKioskVerification(false);
+          const lb = document.getElementById("stu-att-lookup-banner");
+          lb.className = "alert alert-danger";
+          const msg = err.message || "Student Not Registered. Please contact your teacher.";
+          lb.innerHTML = `<i data-lucide="alert-triangle" style="width:16px;flex-shrink:0;margin-top:2px;"></i><div>${esc(msg)}</div>`;
+          displayStudentKioskResult({
+            bannerClass: "state-danger",
+            title: "Student Not Registered",
+            subtitle: msg,
+            student: null,
+            badgeHtml: `<span class="badge badge-danger">Not Registered</span>`,
+          });
+          showToast("Registration Check", msg, "danger");
+        } finally {
+          btn.disabled = false;
+          btn.innerHTML = `<i data-lucide="search"></i> Verify Roll`;
+          refreshIcons();
+        }
+      }
+
       async function openStudentAttendanceScreen() {
         switchTopView("student-attendance");
+        document.getElementById("stu-att-roll-input").value = "";
+        resetKioskVerification(true);
         try {
           const cfg = await ApiClient.studentKioskConfig();
           if (cfg.default_session) {
@@ -3162,14 +2064,32 @@
 
       document.getElementById("stu-att-back-btn").addEventListener("click", () => switchTopView("landing"));
       document.getElementById("stu-att-teacher-btn").addEventListener("click", () => openAuthScreen("login"));
+      document.getElementById("stu-att-connect-btn").addEventListener("click", openServerConnectModal);
+      document.getElementById("landing-connect-btn").addEventListener("click", openServerConnectModal);
+      document.getElementById("auth-connect-btn").addEventListener("click", openServerConnectModal);
+
+      document.getElementById("stu-att-lookup-btn").addEventListener("click", verifyKioskRollNumber);
+      document.getElementById("stu-att-roll-input").addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          verifyKioskRollNumber();
+        }
+      });
+      document.getElementById("stu-att-roll-input").addEventListener("input", () => {
+        if (state.kioskStudent) resetKioskVerification(true);
+      });
+      document.getElementById("stu-att-match-select").addEventListener("change", (e) => {
+        const chosen = state.kioskMatches.find((s) => String(s.student_id) === String(e.target.value));
+        if (chosen) applySelectedKioskStudent(chosen);
+      });
 
       document.getElementById("stu-att-start-btn").addEventListener("click", async () => {
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-          showToast("Camera Note", "Live camera needs localhost or HTTPS. Use 'Take Photo / Upload Image' on mobile HTTP.", "warning");
+        if (!state.kioskStudent) {
+          showToast("Verify Roll First", "Enter and verify your Roll Number before opening the camera.", "warning");
           return;
         }
         try {
-          const stream = await startCameraStream(document.getElementById("stu-att-video"));
+          const stream = await startCameraStream(document.getElementById("stu-att-video"), state.cameraFacing.stuAtt);
           if (state.view !== "student-attendance") {
             stream.getTracks().forEach((t) => t.stop());
             return;
@@ -3177,11 +2097,21 @@
           state.streams.stuAtt = stream;
           updateStudentKioskCameraUI(true);
         } catch (err) {
+          const msg = mapCameraError(err);
           const badge = document.getElementById("stu-att-cam-status");
           badge.className = "badge badge-danger";
-          badge.textContent = "Permission Denied";
-          showToast("Camera Permission Error", err.message || "Allow camera permission or use Take Photo.", "danger");
+          badge.textContent = "Camera Error";
+          showToast("Camera Error", msg, "danger");
         }
+      });
+
+      document.getElementById("stu-att-switch-btn").addEventListener("click", () => {
+        toggleCameraFacing(
+          "stuAtt",
+          document.getElementById("stu-att-video"),
+          updateStudentKioskCameraUI,
+          document.getElementById("stu-att-cam-status")
+        );
       });
 
       document.getElementById("stu-att-stop-btn").addEventListener("click", () => {
@@ -3213,6 +2143,10 @@
       }
 
       async function submitStudentCheckInFrame(dataUrl) {
+        if (!state.kioskStudent) {
+          showToast("Verify Roll First", "Please verify your Roll Number before capturing your face.", "warning");
+          return;
+        }
         const btn = document.getElementById("stu-att-verify-btn");
         const sessionName = document.getElementById("stu-att-session").value;
         btn.disabled = true;
@@ -3221,6 +2155,8 @@
           const res = await ApiClient.studentGiveAttendance({
             image: dataUrl,
             session_name: sessionName,
+            student_id: state.kioskStudent.student_id,
+            roll_number: state.kioskStudent.roll_number,
           });
           if (res.status === "success") {
             displayStudentKioskResult({
@@ -3234,30 +2170,22 @@
           } else if (res.status === "already_marked") {
             displayStudentKioskResult({
               bannerClass: "state-info",
-              title: "Attendance Already Recorded",
-              subtitle: `You are already marked for ${sessionName} session today.`,
+              title: "Your attendance has already been marked.",
+              subtitle: `Attendance is already recorded for ${sessionName} session today.`,
               student: res.student,
               badgeHtml: `<span class="badge badge-primary">${esc(res.record.status)}</span>`,
             });
-            showToast("Already Marked", `${res.student.student_name} is already marked.`, "info");
-          } else if (res.status === "uncertain") {
-            displayStudentKioskResult({
-              bannerClass: "state-warning",
-              title: "Unable to Verify",
-              subtitle: res.message,
-              student: null,
-              badgeHtml: `<span class="badge badge-warning">Ask Teacher to Verify</span>`,
-            });
-            showToast("Verification Needed", "Please ask your teacher to verify manually.", "warning");
+            showToast("Already Marked", "Your attendance has already been marked.", "info");
           } else {
+            const failMsg = res.message || "Face Not Recognized. Please try again.";
             displayStudentKioskResult({
               bannerClass: "state-danger",
-              title: res.status === "no_face" ? "No Face Detected" : res.status === "untrained" ? "System Not Ready" : "Unknown Face",
-              subtitle: res.message || "Face not recognized. Attendance NOT marked.",
+              title: "Face Not Recognized",
+              subtitle: failMsg,
               student: null,
               badgeHtml: `<span class="badge badge-danger">Not Marked</span>`,
             });
-            showToast("Not Marked", res.message || "Unknown face.", "danger");
+            showToast("Face Not Recognized", failMsg, "danger");
           }
         } catch (err) {
           displayStudentKioskResult({
@@ -3269,13 +2197,17 @@
           });
           showToast("Check-In Error", err.message, "danger");
         } finally {
-          btn.disabled = false;
+          btn.disabled = !state.kioskStudent;
           btn.innerHTML = `<i data-lucide="scan"></i> Capture &amp; Mark Attendance`;
           refreshIcons();
         }
       }
 
       document.getElementById("stu-att-verify-btn").addEventListener("click", async () => {
+        if (!state.kioskStudent) {
+          showToast("Verify Roll First", "Please enter and verify your Roll Number first.", "warning");
+          return;
+        }
         if (!state.streams.stuAtt) {
           showToast("Camera Off", "Tap Start Camera (or Take Photo / Upload Image) first.", "warning");
           return;
@@ -3522,12 +2454,8 @@
       }
 
       document.getElementById("reg-start-cam-btn").addEventListener("click", async () => {
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-          showToast("Camera Unavailable", "Camera access requires localhost or HTTPS. You can use Upload Photo.", "warning");
-          return;
-        }
         try {
-          const stream = await startCameraStream(document.getElementById("reg-video"));
+          const stream = await startCameraStream(document.getElementById("reg-video"), state.cameraFacing.reg);
           if (state.view !== "app" || state.route !== "register") {
             stream.getTracks().forEach((t) => t.stop());
             return;
@@ -3535,8 +2463,20 @@
           state.streams.reg = stream;
           updateRegCameraUI(true);
         } catch (err) {
-          showToast("Camera Permission Error", err.message || "Could not access webcam.", "danger");
+          const msg = mapCameraError(err);
+          const badge = document.getElementById("reg-cam-status");
+          badge.className = "badge badge-danger";
+          badge.textContent = "Camera Error";
+          showToast("Camera Error", msg, "danger");
         }
+      });
+      document.getElementById("reg-switch-cam-btn").addEventListener("click", () => {
+        toggleCameraFacing(
+          "reg",
+          document.getElementById("reg-video"),
+          updateRegCameraUI,
+          document.getElementById("reg-cam-status")
+        );
       });
       document.getElementById("reg-stop-cam-btn").addEventListener("click", () => { stopStream("reg"); updateRegCameraUI(false); });
       document.getElementById("reg-capture-btn").addEventListener("click", async () => {
@@ -3873,12 +2813,8 @@
       }
 
       document.getElementById("ai-start-cam-btn").addEventListener("click", async () => {
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-          showToast("Camera Unavailable", "Browser camera requires localhost or HTTPS.", "warning");
-          return;
-        }
         try {
-          const stream = await startCameraStream(document.getElementById("ai-video"));
+          const stream = await startCameraStream(document.getElementById("ai-video"), state.cameraFacing.ai);
           if (state.view !== "app" || state.route !== "ai-attendance") {
             stream.getTracks().forEach((t) => t.stop());
             return;
@@ -3886,11 +2822,20 @@
           state.streams.ai = stream;
           updateAiCameraUI(true);
         } catch (err) {
+          const msg = mapCameraError(err);
           const badge = document.getElementById("ai-cam-status");
           badge.className = "badge badge-danger";
-          badge.textContent = "Permission Denied";
-          showToast("Camera Access Denied", err.message || "Allow camera permission.", "danger");
+          badge.textContent = "Camera Error";
+          showToast("Camera Error", msg, "danger");
         }
+      });
+      document.getElementById("ai-switch-cam-btn").addEventListener("click", () => {
+        toggleCameraFacing(
+          "ai",
+          document.getElementById("ai-video"),
+          updateAiCameraUI,
+          document.getElementById("ai-cam-status")
+        );
       });
       document.getElementById("ai-stop-cam-btn").addEventListener("click", () => { stopStream("ai"); updateAiCameraUI(false); });
 
@@ -4251,54 +3196,60 @@
       });
       document.getElementById("rep-apply-btn").addEventListener("click", renderReports);
 
-      function downloadBlobFile(filename, content, mimeType) {
-        const blob = new Blob([content], { type: mimeType });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = filename;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        URL.revokeObjectURL(url);
-      }
-
       document.getElementById("rep-export-csv-btn").addEventListener("click", () => {
-        if (state.backendMode === "flask") {
-          const qs = new URLSearchParams(currentReportQueryParams()).toString();
-          window.location.href = `${state.apiBaseUrl.replace(/\/$/, "")}/api/reports/export/csv?${qs}`;
+        if (!state.backendConnected) {
+          showToast("Server Offline", "Connect to the central Flask backend to export reports.", "danger");
           return;
         }
-        if (!lastReportDataset.rows.length) { showToast("No Data", "Generate a non-empty report first.", "warning"); return; }
-        const lines = [
-          lastReportDataset.columns.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(","),
-          ...lastReportDataset.rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")),
-        ];
-        downloadBlobFile(`${state.activeReport}_attendance_report_${todayISO()}.csv`, lines.join("\r\n"), "text/csv;charset=utf-8;");
+        const qs = new URLSearchParams(currentReportQueryParams()).toString();
+        window.location.href = `${state.apiBaseUrl.replace(/\/$/, "")}/api/reports/export/csv?${qs}`;
       });
       document.getElementById("rep-export-excel-btn").addEventListener("click", () => {
-        if (state.backendMode === "flask") {
-          const qs = new URLSearchParams(currentReportQueryParams()).toString();
-          window.location.href = `${state.apiBaseUrl.replace(/\/$/, "")}/api/reports/export/excel?${qs}`;
+        if (!state.backendConnected) {
+          showToast("Server Offline", "Connect to the central Flask backend to export reports.", "danger");
           return;
         }
-        if (!lastReportDataset.rows.length) { showToast("No Data", "Generate a non-empty report first.", "warning"); return; }
-        const hdr = `<Row>${lastReportDataset.columns.map((c) => `<Cell><Data ss:Type="String">${esc(c)}</Data></Cell>`).join("")}</Row>`;
-        const body = lastReportDataset.rows.map((r) => `<Row>${r.map((c) => `<Cell><Data ss:Type="String">${esc(c)}</Data></Cell>`).join("")}</Row>`).join("");
-        const xml = `<?xml version="1.0"?><?mso-application progid="Excel.Sheet"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Worksheet ss:Name="Attendance Report"><Table>${hdr}${body}</Table></Worksheet></Workbook>`;
-        downloadBlobFile(`${state.activeReport}_attendance_report_${todayISO()}.xls`, xml, "application/vnd.ms-excel");
+        const qs = new URLSearchParams(currentReportQueryParams()).toString();
+        window.location.href = `${state.apiBaseUrl.replace(/\/$/, "")}/api/reports/export/excel?${qs}`;
       });
 
       /* =====================================================================
          12. SETTINGS & TEACHER PROFILE
          ===================================================================== */
+      function renderLegacyMigrationCard() {
+        const legacy = getLegacyLocalStudents();
+        const badge = document.getElementById("mig-count-badge");
+        const txt = document.getElementById("mig-status-text");
+        const importBtn = document.getElementById("mig-import-btn");
+        const backupBtn = document.getElementById("mig-backup-btn");
+        const clearBtn = document.getElementById("mig-clear-btn");
+        if (!badge || !txt) return;
+
+        if (!legacy.length) {
+          badge.className = "badge badge-neutral";
+          badge.textContent = "0 Legacy Records";
+          txt.textContent = "No legacy browser-stored students found on this device. All data is stored centrally.";
+          importBtn.disabled = true;
+          backupBtn.disabled = true;
+          clearBtn.disabled = true;
+        } else {
+          badge.className = "badge badge-warning";
+          badge.textContent = `${legacy.length} Found Locally`;
+          txt.textContent = `Found ${legacy.length} student record(s) saved in this browser's older local storage. Download a backup and click Migrate to Central Server to sync them across all devices.`;
+          importBtn.disabled = false;
+          backupBtn.disabled = false;
+          clearBtn.disabled = false;
+        }
+      }
+
       async function syncSettingsUI() {
+        renderLegacyMigrationCard();
         try {
           const res = await ApiClient.getSettings();
           state.settings = res.settings;
           state.requiresSignupCode = Boolean(res.settings.has_signup_code);
           document.getElementById("set-backend-url").value = state.apiBaseUrl || "";
-          document.getElementById("set-backend-mode-lbl").textContent = state.backendMode === "flask" ? "(Connected to Flask)" : "(Static Host Mode)";
+          document.getElementById("set-backend-mode-lbl").textContent = state.backendConnected ? "(Connected to Central Server)" : "(Server Offline)";
           document.getElementById("set-session").value = state.settings.default_session;
           document.getElementById("set-threshold").value = state.settings.confidence_threshold;
           document.getElementById("set-uncertain").value = state.settings.uncertain_threshold;
@@ -4309,12 +3260,73 @@
         }
       }
 
+      document.getElementById("mig-backup-btn").addEventListener("click", () => {
+        const legacy = getLegacyLocalStudents();
+        if (!legacy.length) return;
+        const blob = new Blob([JSON.stringify(legacy, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `legacy_students_backup_${todayISO()}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast("Backup Downloaded", `Saved JSON backup of ${legacy.length} student record(s).`, "success");
+      });
+
+      document.getElementById("mig-import-btn").addEventListener("click", async () => {
+        const legacy = getLegacyLocalStudents();
+        if (!legacy.length) return;
+        const btn = document.getElementById("mig-import-btn");
+        const box = document.getElementById("mig-result-box");
+        btn.disabled = true;
+        btn.innerHTML = `<span class="spinner"></span> Migrating...`;
+        try {
+          const summary = await ApiClient.importLegacyStudents(legacy);
+          box.className = "alert alert-success";
+          box.classList.remove("hidden");
+          box.textContent = `Migration complete: ${summary.imported_count} imported, ${summary.skipped_count} skipped (already in central DB), ${summary.failed_count} failed validation.`;
+          showToast("Migration Complete", `${summary.imported_count} student(s) migrated to central database.`, "success");
+          addNotification(`Migrated ${summary.imported_count} legacy student(s) to central server.`);
+        } catch (err) {
+          box.className = "alert alert-danger";
+          box.classList.remove("hidden");
+          box.textContent = err.message;
+          showToast("Migration Error", err.message, "danger");
+        } finally {
+          btn.disabled = false;
+          btn.innerHTML = `<i data-lucide="upload-cloud"></i> Migrate to Central Server`;
+          refreshIcons();
+        }
+      });
+
+      document.getElementById("mig-clear-btn").addEventListener("click", () => {
+        const legacy = getLegacyLocalStudents();
+        Modal.open({
+          title: "Clear Legacy Browser Cache",
+          bodyHtml: `<p style="font-size:0.88rem;color:var(--text-secondary);">Are you sure you want to remove the ${legacy.length} legacy local student record(s) from this browser? Make sure you have migrated or downloaded a backup first.</p>`,
+          footerHtml: `
+            <button type="button" class="btn btn-secondary btn-sm" id="mig-cancel-clear">Cancel</button>
+            <button type="button" class="btn btn-danger btn-sm" id="mig-confirm-clear">Clear Local Cache</button>`,
+        });
+        document.getElementById("mig-cancel-clear").addEventListener("click", Modal.close);
+        document.getElementById("mig-confirm-clear").addEventListener("click", () => {
+          localStorage.removeItem(LEGACY_STUDENTS_KEY);
+          localStorage.removeItem("sap_teachers_v1");
+          localStorage.removeItem("sap_attendance_v1");
+          localStorage.removeItem("sap_settings_v1");
+          sessionStorage.removeItem("sap_session_teacher_v1");
+          Modal.close();
+          renderLegacyMigrationCard();
+          showToast("Legacy Cache Cleared", "Old browser-local records removed.", "info");
+        });
+      });
+
       document.getElementById("settings-api-form").addEventListener("submit", async (e) => {
         e.preventDefault();
         try {
           const customUrl = document.getElementById("set-backend-url").value.trim().replace(/\/$/, "");
-          if (customUrl) localStorage.setItem(LS_KEYS.apiUrl, customUrl);
-          else localStorage.removeItem(LS_KEYS.apiUrl);
+          if (customUrl) localStorage.setItem(UI_PREFS_KEY, customUrl);
+          else localStorage.removeItem(UI_PREFS_KEY);
           await ApiClient.detectBackend(customUrl);
           syncBackendModeUI();
 
@@ -4329,7 +3341,7 @@
           state.requiresSignupCode = Boolean(res.settings.has_signup_code);
           document.getElementById("set-signup-code").value = "";
           document.getElementById("set-code-status").textContent = state.requiresSignupCode ? "(Active)" : "(Not set)";
-          document.getElementById("set-backend-mode-lbl").textContent = state.backendMode === "flask" ? "(Connected to Flask)" : "(Static Host Mode)";
+          document.getElementById("set-backend-mode-lbl").textContent = state.backendConnected ? "(Connected to Central Server)" : "(Server Offline)";
           showToast("Settings Saved", "Settings updated successfully.", "success");
         } catch (err) {
           showToast("Save Error", err.message, "danger");
@@ -4417,8 +3429,13 @@
         document.getElementById("rep-end-date").value = todayISO();
         renderNotifications();
         try {
-          await ApiClient.detectBackend();
+          const ok = await ApiClient.detectBackend();
           syncBackendModeUI();
+          if (!ok) {
+            showToast("Central Server Offline", "Could not reach /api/health. Start Flask or configure your Backend URL.", "warning");
+            refreshIcons();
+            return;
+          }
           const status = await ApiClient.authStatus();
           state.csrfToken = status.csrf_token || "";
           state.hasTeachers = Boolean(status.has_teachers);
