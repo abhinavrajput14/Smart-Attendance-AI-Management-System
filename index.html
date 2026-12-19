@@ -1627,7 +1627,7 @@
             photo_count: p.photos.length,
             photo_data_url: thumbUrl || p.photos[0],
             face_signatures: sigs.slice(0, 14),
-            cv_v: 4,
+            cv_v: 5,
             registration_date: todayISO(),
           };
           students.unshift(created);
@@ -1659,7 +1659,7 @@
             newSigs = newSigs.slice(0, 14);
             thumbUrl = (await this._compactThumbnailDataUrl(p.photo, 320)) || p.photo;
             photoCount = 1;
-            cvV = 4;
+            cvV = 5;
           }
           students[idx] = {
             ...students[idx],
@@ -1923,6 +1923,95 @@
           for (const [a, b] of pairs) raw.push(distRatio(a, b));
           return this._normalizeVec(raw, 0);
         },
+        _extractPeriocularSignature(alignedCanvas, lm, W, H, flipH = false) {
+          // Crop strictly eyes + eyebrows + upper nose bridge from eye-aligned 48x48 patch (ignores caps, hair, masks)
+          const pw = 48;
+          const ph = 24;
+          const strip = document.createElement("canvas");
+          strip.width = pw;
+          strip.height = ph;
+          strip.getContext("2d").drawImage(alignedCanvas, 5, 9, 38, 17, 0, 0, pw, ph);
+          const px = strip.getContext("2d").getImageData(0, 0, pw, ph).data;
+          const gray = new Float32Array(pw * ph);
+          for (let i = 0; i < pw * ph; i++) {
+            gray[i] = 0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2];
+          }
+          const small16x8 = new Float32Array(128);
+          for (let gy = 0; gy < 8; gy++) {
+            for (let gx = 0; gx < 16; gx++) {
+              let s = 0;
+              for (let dy = 0; dy < 3; dy++) {
+                for (let dx = 0; dx < 3; dx++) s += gray[(gy * 3 + dy) * pw + (gx * 3 + dx)];
+              }
+              small16x8[gy * 16 + gx] = s / 9;
+            }
+          }
+          const gVec = this._normalizeVec(small16x8, 4.5);
+          if (!gVec) return null;
+
+          // 4x2 LBP blocks (each 12x12) on the eye+brow band
+          const allLbp = new Float32Array(128);
+          for (let by = 0; by < 2; by++) {
+            for (let bx = 0; bx < 4; bx++) {
+              const blk = new Float32Array(16);
+              const y0 = by * 12 + 1;
+              const x0 = bx * 12 + 1;
+              for (let yy = y0; yy < y0 + 10; yy++) {
+                for (let xx = x0; xx < x0 + 10; xx++) {
+                  const c = gray[yy * pw + xx];
+                  const code =
+                    (gray[(yy - 1) * pw + xx] >= c ? 1 : 0) |
+                    (gray[yy * pw + (xx + 1)] >= c ? 2 : 0) |
+                    (gray[(yy + 1) * pw + xx] >= c ? 4 : 0) |
+                    (gray[yy * pw + (xx - 1)] >= c ? 8 : 0);
+                  blk[code] += 1;
+                }
+              }
+              let bSq = 0;
+              for (let k = 0; k < 16; k++) bSq += blk[k] * blk[k];
+              const bNorm = Math.sqrt(bSq) + 1e-6;
+              const off = (by * 4 + bx) * 16;
+              for (let k = 0; k < 16; k++) allLbp[off + k] = blk[k] / bNorm;
+            }
+          }
+          const eVec = this._normalizeVec(allLbp, 0) || gVec;
+
+          // Strict eye+brow+bridge landmark geometry (immune to hats/hair/mouth masks)
+          const pt = (idx) => [(flipH ? 1 - lm[idx].x : lm[idx].x) * W, lm[idx].y * H];
+          const mid = (a, b) => {
+            const pa = pt(a);
+            const pb = pt(b);
+            return [(pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2];
+          };
+          let L = mid(33, 133);
+          let R = mid(362, 263);
+          const swapped = L[0] > R[0];
+          if (swapped) { const t = L; L = R; R = t; }
+          const dx = R[0] - L[0];
+          const dy = R[1] - L[1];
+          const eyeDist = Math.hypot(dx, dy);
+          if (eyeDist < 6) return null;
+          const cosA = dx / eyeDist;
+          const sinA = dy / eyeDist;
+          const cx = (L[0] + R[0]) / 2;
+          const cy = (L[1] + R[1]) / 2;
+          const mirrorMap = {
+            33: 263, 263: 33, 133: 362, 362: 133, 159: 386, 386: 159, 145: 374, 374: 145,
+            70: 300, 300: 70, 105: 334, 334: 105, 107: 336, 336: 107,
+          };
+          const mapId = (id) => (swapped && mirrorMap[id] !== undefined ? mirrorMap[id] : id);
+          const eyeIds = [33, 133, 159, 145, 362, 263, 386, 374, 70, 105, 107, 336, 334, 300, 168, 6, 197];
+          const rawEye = [];
+          for (const idx of eyeIds) {
+            const p = pt(mapId(idx));
+            const rx = p[0] - cx;
+            const ry = p[1] - cy;
+            rawEye.push((rx * cosA + ry * sinA) / eyeDist);
+            rawEye.push((-rx * sinA + ry * cosA) / eyeDist);
+          }
+          const eyeGeo = this._normalizeVec(rawEye, 0);
+          return { g: gVec, e: eVec, geo: eyeGeo };
+        },
         _extractLandmarkSignature(img, lm, flipH = false, eyeScaleFactor = 1.0) {
           const W = img.width;
           const H = img.height;
@@ -1970,7 +2059,31 @@
           if (!sig) return null;
           const geo = this._extractLandmarkGeometry(lm, W, H, flipH);
           if (geo) sig.geo = geo;
+          const eyeSig = this._extractPeriocularSignature(targetCanvas, lm, W, H, flipH);
+          if (eyeSig) sig.eye = eyeSig;
           return sig;
+        },
+        _detectLandmarksOriented(lmDetector, img, allowRotations = true) {
+          const res0 = lmDetector.detect(img);
+          if (res0 && res0.faceLandmarks && res0.faceLandmarks.length > 0) {
+            return { landmarks: res0.faceLandmarks, sourceEl: img };
+          }
+          if (!allowRotations) return { landmarks: [], sourceEl: img };
+          for (const deg of [-90, 90, 180]) {
+            const rot = document.createElement("canvas");
+            const swap = Math.abs(deg) === 90;
+            rot.width = swap ? img.height : img.width;
+            rot.height = swap ? img.width : img.height;
+            const rctx = rot.getContext("2d");
+            rctx.translate(rot.width / 2, rot.height / 2);
+            rctx.rotate((deg * Math.PI) / 180);
+            rctx.drawImage(img, -img.width / 2, -img.height / 2);
+            const rRes = lmDetector.detect(rot);
+            if (rRes && rRes.faceLandmarks && rRes.faceLandmarks.length > 0) {
+              return { landmarks: rRes.faceLandmarks, sourceEl: rot };
+            }
+          }
+          return { landmarks: [], sourceEl: img };
         },
         async _detectFaceRegions(img, maxBoxes = 2) {
           const picked = [];
@@ -2179,18 +2292,18 @@
           const lmDetector = await this._getLandmarker();
           if (lmDetector) {
             try {
-              const res = lmDetector.detect(img);
-              if (res && res.faceLandmarks && res.faceLandmarks.length > 0) {
-                let bestLm = res.faceLandmarks[0];
-                if (res.faceLandmarks.length > 1) {
+              const det = this._detectLandmarksOriented(lmDetector, img, true);
+              if (det.landmarks.length > 0) {
+                let bestLm = det.landmarks[0];
+                if (det.landmarks.length > 1) {
                   let maxSpan = -1;
-                  for (const cand of res.faceLandmarks) {
+                  for (const cand of det.landmarks) {
                     const span = Math.abs(cand[263].x - cand[33].x);
                     if (span > maxSpan) { maxSpan = span; bestLm = cand; }
                   }
                 }
                 for (const fl of [false, true]) {
-                  const s = this._extractLandmarkSignature(img, bestLm, fl, 1.0);
+                  const s = this._extractLandmarkSignature(det.sourceEl, bestLm, fl, 1.0);
                   if (s) sigs.push(s);
                 }
               }
@@ -2228,16 +2341,24 @@
         compareSignatures(sigA, sigB) {
           const gSim = this.cosineSimilarity(sigA.g, sigB.g);
           const eSim = this.cosineSimilarity(sigA.e, sigB.e);
+          let eyeScore = -1;
+          if (sigA.eye && sigB.eye) {
+            const eg = this.cosineSimilarity(sigA.eye.g, sigB.eye.g);
+            const ee = this.cosineSimilarity(sigA.eye.e, sigB.eye.e);
+            const egeo = (sigA.eye.geo && sigB.eye.geo) ? this.cosineSimilarity(sigA.eye.geo, sigB.eye.geo) : (0.5 * eg + 0.5 * ee);
+            eyeScore = 0.42 * egeo + 0.30 * eg + 0.28 * ee;
+          }
           if (sigA.geo && sigB.geo && sigA.h && sigB.h) {
             const geoSim = this.cosineSimilarity(sigA.geo, sigB.geo);
             const hSim = this.cosineSimilarity(sigA.h, sigB.h);
-            return { score: 0.34 * geoSim + 0.24 * gSim + 0.21 * eSim + 0.21 * hSim, hasGeo: true };
+            const fullScore = 0.34 * geoSim + 0.24 * gSim + 0.21 * eSim + 0.21 * hSim;
+            return { score: Math.max(fullScore, eyeScore >= 0.80 ? eyeScore : -1), fullScore, eyeScore, hasGeo: true };
           }
           if (sigA.h && sigB.h) {
             const hSim = this.cosineSimilarity(sigA.h, sigB.h);
-            return { score: 0.42 * gSim + 0.30 * eSim + 0.28 * hSim, hasGeo: false };
+            return { score: 0.42 * gSim + 0.30 * eSim + 0.28 * hSim, fullScore: 0, eyeScore: -1, hasGeo: false };
           }
-          return { score: 0.58 * gSim + 0.42 * eSim, hasGeo: false };
+          return { score: 0.58 * gSim + 0.42 * eSim, fullScore: 0, eyeScore: -1, hasGeo: false };
         },
         async matchCameraFrame(imageDataUrl) {
           const students = readLS(LS_KEYS.students, []);
@@ -2254,11 +2375,11 @@
           let updatedCache = false;
 
           for (const stu of students) {
-            let sigs = stu.cv_v === 4 && Array.isArray(stu.face_signatures) && stu.face_signatures.length ? stu.face_signatures : null;
+            let sigs = stu.cv_v === 5 && Array.isArray(stu.face_signatures) && stu.face_signatures.length ? stu.face_signatures : null;
             if (!sigs && stu.photo_data_url) {
               try {
                 sigs = await this.extractPortraitSignatures(stu.photo_data_url);
-                if (sigs.length) { stu.face_signatures = sigs.slice(0, 14); stu.cv_v = 4; updatedCache = true; }
+                if (sigs.length) { stu.face_signatures = sigs.slice(0, 14); stu.cv_v = 5; updatedCache = true; }
               } catch (_) {}
             }
             if (!sigs || !sigs.length) continue;
