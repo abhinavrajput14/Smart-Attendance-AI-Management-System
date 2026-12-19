@@ -727,24 +727,6 @@
             <span class="badge badge-neutral" id="stu-att-cam-status">Camera Stopped</span>
           </div>
           <div class="card-body">
-            <div class="form-group" style="margin-bottom:12px;">
-              <label class="form-label" for="stu-att-roll-input">Step 1: Enter Roll Number <span class="req">*</span></label>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                <input class="form-control" id="stu-att-roll-input" type="text" placeholder="Enter your registered Roll Number (e.g. 101)" style="flex:1;min-width:170px;" />
-                <button type="button" class="btn btn-primary btn-sm" id="stu-att-lookup-btn">
-                  <i data-lucide="search"></i> Verify Roll
-                </button>
-              </div>
-              <div id="stu-att-match-wrap" class="hidden" style="margin-top:8px;">
-                <label class="form-label" for="stu-att-match-select" style="font-size:0.78rem;">Select Class &amp; Section</label>
-                <select class="form-control" id="stu-att-match-select"></select>
-              </div>
-              <div id="stu-att-lookup-banner" class="alert alert-info" style="margin-top:10px;margin-bottom:0;font-size:0.8rem;">
-                <i data-lucide="info" style="width:16px;flex-shrink:0;margin-top:2px;"></i>
-                <div>Enter your Roll Number first so the central server verifies your registration and unlocks the camera.</div>
-              </div>
-            </div>
-
             <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;flex-wrap:wrap;">
               <label for="stu-att-session" style="font-size:0.84rem;font-weight:600;">Class Session:</label>
               <select class="form-control" id="stu-att-session" style="width:auto;min-width:150px;padding:7px 12px;">
@@ -757,7 +739,7 @@
 
             <div id="stu-att-offline-box" class="hidden" style="margin-bottom:12px;">
               <div class="alert alert-danger" style="margin-bottom:0;font-size:0.8rem;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
-                <span><strong>Central Server Unavailable:</strong> Connect your Flask central backend to check registration and mark attendance.</span>
+                <span><strong>Central Server Unavailable:</strong> Connect your Flask central backend to mark attendance.</span>
                 <button type="button" class="btn btn-secondary btn-sm" id="stu-att-connect-btn">Connect Server</button>
               </div>
             </div>
@@ -767,28 +749,28 @@
               <div class="camera-overlay-guide hidden" id="stu-att-guide"></div>
               <div class="camera-placeholder" id="stu-att-placeholder">
                 <i data-lucide="scan-face" style="width:44px;height:44px;margin-bottom:10px;color:#818CF8;"></i>
-                <div style="font-weight:600;color:#F9FAFB;">Step 2: Face Verification Camera</div>
-                <div style="font-size:0.8rem;margin-top:4px;" id="stu-att-placeholder-sub">Verify your Roll Number above to enable Start Camera.</div>
+                <div style="font-weight:600;color:#F9FAFB;">Ready for Face Check-In</div>
+                <div style="font-size:0.8rem;margin-top:4px;" id="stu-att-placeholder-sub">Tap "Start Camera" or "Take Photo / Upload Image" below.</div>
               </div>
             </div>
             <canvas id="stu-att-canvas" class="hidden"></canvas>
 
             <div class="camera-controls-row">
-              <button type="button" class="btn btn-primary" id="stu-att-start-btn" disabled>
+              <button type="button" class="btn btn-primary" id="stu-att-start-btn">
                 <i data-lucide="video"></i> Start Camera
               </button>
-              <button type="button" class="btn btn-secondary" id="stu-att-switch-btn" disabled title="Switch between front and rear camera">
+              <button type="button" class="btn btn-secondary" id="stu-att-switch-btn" title="Switch between front and rear camera">
                 <i data-lucide="refresh-cw"></i> Switch Camera
               </button>
               <button type="button" class="btn btn-danger" id="stu-att-stop-btn" disabled>
                 <i data-lucide="video-off"></i> Stop
               </button>
-              <button type="button" class="btn btn-success" id="stu-att-verify-btn" disabled style="flex:1 1 100%;">
+              <button type="button" class="btn btn-success" id="stu-att-verify-btn" style="flex:1 1 100%;">
                 <i data-lucide="scan"></i> Capture &amp; Mark Attendance
               </button>
-              <label class="btn btn-secondary" id="stu-att-file-label" style="flex:1 1 100%;cursor:not-allowed;opacity:0.55;pointer-events:none;">
+              <label class="btn btn-secondary" id="stu-att-file-label" style="flex:1 1 100%;cursor:pointer;">
                 <i data-lucide="smartphone"></i> Take Photo / Upload Image
-                <input type="file" id="stu-att-file-input" accept="image/jpeg,image/png,image/webp" capture="user" disabled class="hidden" />
+                <input type="file" id="stu-att-file-input" accept="image/jpeg,image/png,image/webp" capture="user" class="hidden" />
               </label>
             </div>
           </div>
@@ -1932,128 +1914,26 @@
       /* =====================================================================
          4B. STUDENT SELF-ATTENDANCE (GIVE ATTENDANCE) HANDLERS
          ===================================================================== */
-      function setKioskCameraEnabled(enabled) {
-        const startBtn = document.getElementById("stu-att-start-btn");
-        const switchBtn = document.getElementById("stu-att-switch-btn");
-        const verifyBtn = document.getElementById("stu-att-verify-btn");
-        const fileInput = document.getElementById("stu-att-file-input");
-        const fileLabel = document.getElementById("stu-att-file-label");
-        const running = Boolean(state.streams.stuAtt);
-        startBtn.disabled = !enabled || running;
-        switchBtn.disabled = !enabled;
-        verifyBtn.disabled = !enabled;
-        fileInput.disabled = !enabled;
-        if (fileLabel) {
-          fileLabel.style.opacity = enabled ? "1" : "0.55";
-          fileLabel.style.cursor = enabled ? "pointer" : "not-allowed";
-          fileLabel.style.pointerEvents = enabled ? "auto" : "none";
-        }
-        const sub = document.getElementById("stu-att-placeholder-sub");
-        if (sub) {
-          sub.textContent = enabled
-            ? "Tap \"Start Camera\" or \"Take Photo / Upload Image\" below."
-            : "Verify your Roll Number above to enable Start Camera.";
-        }
-      }
-
       function updateStudentKioskCameraUI(running) {
         document.getElementById("stu-att-video").classList.toggle("hidden", !running);
         document.getElementById("stu-att-guide").classList.toggle("hidden", !running);
         document.getElementById("stu-att-placeholder").classList.toggle("hidden", running);
-        document.getElementById("stu-att-start-btn").disabled = running || !state.kioskStudent;
+        document.getElementById("stu-att-start-btn").disabled = running;
         document.getElementById("stu-att-stop-btn").disabled = !running;
         const badge = document.getElementById("stu-att-cam-status");
         badge.className = running ? "badge badge-success" : "badge badge-neutral";
         badge.textContent = running ? "Camera Active" : "Camera Stopped";
       }
 
-      function resetKioskVerification(resetBanner = true) {
-        state.kioskStudent = null;
-        state.kioskMatches = [];
-        stopStream("stuAtt");
-        updateStudentKioskCameraUI(false);
-        setKioskCameraEnabled(false);
-        document.getElementById("stu-att-match-wrap").classList.add("hidden");
-        document.getElementById("stu-att-match-select").innerHTML = "";
-        if (resetBanner) {
-          const lb = document.getElementById("stu-att-lookup-banner");
-          lb.className = "alert alert-info";
-          lb.innerHTML = `<i data-lucide="info" style="width:16px;flex-shrink:0;margin-top:2px;"></i><div>Enter your Roll Number first so the central server verifies your registration and unlocks the camera.</div>`;
-          displayStudentKioskResult({
-            bannerClass: "",
-            title: "Waiting for Camera Check-In",
-            subtitle: "Verify your Roll Number, start camera, and capture your face.",
-            student: null,
-            badgeHtml: `<span class="badge badge-neutral">Pending</span>`,
-          });
-        }
-        refreshIcons();
-      }
-
-      function applySelectedKioskStudent(student) {
-        state.kioskStudent = student;
-        const lb = document.getElementById("stu-att-lookup-banner");
-        lb.className = "alert alert-success";
-        lb.innerHTML = `<i data-lucide="check-circle-2" style="width:16px;flex-shrink:0;margin-top:2px;"></i><div><strong>Verified Registration:</strong> ${esc(student.student_name)} &bull; Roll ${esc(student.roll_number)} &bull; ${esc(student.class_name)}-${esc(student.section)}. Camera is now unlocked.</div>`;
-        setKioskCameraEnabled(true);
-        displayStudentKioskResult({
-          bannerClass: "state-info",
-          title: "Ready for Face Verification",
-          subtitle: `Step 2: Capture your face to mark attendance as ${student.student_name}.`,
-          student,
-          badgeHtml: `<span class="badge badge-primary">Roll Verified</span>`,
-        });
-        refreshIcons();
-      }
-
-      async function verifyKioskRollNumber() {
-        const roll = document.getElementById("stu-att-roll-input").value.trim();
-        if (!roll) {
-          showToast("Roll Number Required", "Please enter your Roll Number first.", "warning");
-          return;
-        }
-        const btn = document.getElementById("stu-att-lookup-btn");
-        btn.disabled = true;
-        btn.innerHTML = `<span class="spinner"></span> Checking...`;
-        try {
-          const res = await ApiClient.lookupStudentByRoll(roll);
-          const matches = res.students || (res.student ? [res.student] : []);
-          state.kioskMatches = matches;
-          const wrap = document.getElementById("stu-att-match-wrap");
-          const sel = document.getElementById("stu-att-match-select");
-          if (matches.length > 1) {
-            wrap.classList.remove("hidden");
-            sel.innerHTML = matches.map((s) => `<option value="${s.student_id}">${esc(s.student_name)} (${esc(s.class_name)}-${esc(s.section)})</option>`).join("");
-          } else {
-            wrap.classList.add("hidden");
-            sel.innerHTML = "";
-          }
-          applySelectedKioskStudent(matches[0]);
-        } catch (err) {
-          resetKioskVerification(false);
-          const lb = document.getElementById("stu-att-lookup-banner");
-          lb.className = "alert alert-danger";
-          const msg = err.message || "Student Not Registered. Please contact your teacher.";
-          lb.innerHTML = `<i data-lucide="alert-triangle" style="width:16px;flex-shrink:0;margin-top:2px;"></i><div>${esc(msg)}</div>`;
-          displayStudentKioskResult({
-            bannerClass: "state-danger",
-            title: "Student Not Registered",
-            subtitle: msg,
-            student: null,
-            badgeHtml: `<span class="badge badge-danger">Not Registered</span>`,
-          });
-          showToast("Registration Check", msg, "danger");
-        } finally {
-          btn.disabled = false;
-          btn.innerHTML = `<i data-lucide="search"></i> Verify Roll`;
-          refreshIcons();
-        }
-      }
-
       async function openStudentAttendanceScreen() {
         switchTopView("student-attendance");
-        document.getElementById("stu-att-roll-input").value = "";
-        resetKioskVerification(true);
+        displayStudentKioskResult({
+          bannerClass: "",
+          title: "Waiting for Camera Check-In",
+          subtitle: "Only registered students can mark attendance.",
+          student: null,
+          badgeHtml: `<span class="badge badge-neutral">Pending</span>`,
+        });
         try {
           const cfg = await ApiClient.studentKioskConfig();
           if (cfg.default_session) {
@@ -2068,26 +1948,7 @@
       document.getElementById("landing-connect-btn").addEventListener("click", openServerConnectModal);
       document.getElementById("auth-connect-btn").addEventListener("click", openServerConnectModal);
 
-      document.getElementById("stu-att-lookup-btn").addEventListener("click", verifyKioskRollNumber);
-      document.getElementById("stu-att-roll-input").addEventListener("keydown", (e) => {
-        if (e.key === "Enter") {
-          e.preventDefault();
-          verifyKioskRollNumber();
-        }
-      });
-      document.getElementById("stu-att-roll-input").addEventListener("input", () => {
-        if (state.kioskStudent) resetKioskVerification(true);
-      });
-      document.getElementById("stu-att-match-select").addEventListener("change", (e) => {
-        const chosen = state.kioskMatches.find((s) => String(s.student_id) === String(e.target.value));
-        if (chosen) applySelectedKioskStudent(chosen);
-      });
-
       document.getElementById("stu-att-start-btn").addEventListener("click", async () => {
-        if (!state.kioskStudent) {
-          showToast("Verify Roll First", "Enter and verify your Roll Number before opening the camera.", "warning");
-          return;
-        }
         try {
           const stream = await startCameraStream(document.getElementById("stu-att-video"), state.cameraFacing.stuAtt);
           if (state.view !== "student-attendance") {
@@ -2143,10 +2004,6 @@
       }
 
       async function submitStudentCheckInFrame(dataUrl) {
-        if (!state.kioskStudent) {
-          showToast("Verify Roll First", "Please verify your Roll Number before capturing your face.", "warning");
-          return;
-        }
         const btn = document.getElementById("stu-att-verify-btn");
         const sessionName = document.getElementById("stu-att-session").value;
         btn.disabled = true;
@@ -2155,8 +2012,6 @@
           const res = await ApiClient.studentGiveAttendance({
             image: dataUrl,
             session_name: sessionName,
-            student_id: state.kioskStudent.student_id,
-            roll_number: state.kioskStudent.roll_number,
           });
           if (res.status === "success") {
             displayStudentKioskResult({
@@ -2176,16 +2031,25 @@
               badgeHtml: `<span class="badge badge-primary">${esc(res.record.status)}</span>`,
             });
             showToast("Already Marked", "Your attendance has already been marked.", "info");
+          } else if (res.status === "uncertain") {
+            displayStudentKioskResult({
+              bannerClass: "state-warning",
+              title: "Unable to Verify",
+              subtitle: res.message,
+              student: null,
+              badgeHtml: `<span class="badge badge-warning">Ask Teacher to Verify</span>`,
+            });
+            showToast("Verification Needed", res.message, "warning");
           } else {
             const failMsg = res.message || "Face Not Recognized. Please try again.";
             displayStudentKioskResult({
               bannerClass: "state-danger",
-              title: "Face Not Recognized",
+              title: res.status === "no_face" ? "No Face Detected" : res.status === "untrained" ? "System Not Ready" : "Face Not Recognized",
               subtitle: failMsg,
               student: null,
               badgeHtml: `<span class="badge badge-danger">Not Marked</span>`,
             });
-            showToast("Face Not Recognized", failMsg, "danger");
+            showToast("Not Marked", failMsg, "danger");
           }
         } catch (err) {
           displayStudentKioskResult({
@@ -2197,17 +2061,13 @@
           });
           showToast("Check-In Error", err.message, "danger");
         } finally {
-          btn.disabled = !state.kioskStudent;
+          btn.disabled = false;
           btn.innerHTML = `<i data-lucide="scan"></i> Capture &amp; Mark Attendance`;
           refreshIcons();
         }
       }
 
       document.getElementById("stu-att-verify-btn").addEventListener("click", async () => {
-        if (!state.kioskStudent) {
-          showToast("Verify Roll First", "Please enter and verify your Roll Number first.", "warning");
-          return;
-        }
         if (!state.streams.stuAtt) {
           showToast("Camera Off", "Tap Start Camera (or Take Photo / Upload Image) first.", "warning");
           return;
